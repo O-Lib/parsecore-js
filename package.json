@@ -1,0 +1,48 @@
+{
+  "name": "parsecore-js",
+  "version": "1.0.0",
+  "description": "A JavaScript library for osu! beatmaps: parsing, mods, star rating and performance points.",
+  "main": "dist/index.cjs.js",
+  "module": "dist/index.esm.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index",
+      "import": "./dist/index.esm.js",
+      "require": "./dist/index.cjs.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check_types": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "clean_check": "knip"
+  },
+  "keywords": [
+    "osu",
+    "beatmap",
+    "parser",
+    "mods",
+    "difficulty",
+    "performance",
+    "pp",
+    "star-rating"
+  ],
+  "author": "DevilPedrow <devilpedrow@olib.dev>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/O-Lib/parsecore-js.git"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.13",
+    "knip": "^6.35.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.0"
+  }
+}
