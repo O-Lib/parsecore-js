@@ -21,10 +21,10 @@
 // SOFTWARE.
 
 import {basename} from "node:path";
-import {describe, expect, it} from "vitest";
+import {beforeAll, describe, expect, it} from "vitest";
 import type {Beatmap, DifficultyAttributes, Mod, OsuDifficultyAttributes, OsuPerformanceAttributes} from "../src";
 import {
-    BeatmapDecoder, BeatmapDifficulty, HitResult,ModScoreV2, 
+    BeatmapDecoder, BeatmapDifficulty, HitResult, ModScoreV2,
     OsuDifficultyCalculator,
     OsuModAutopilot,
     OsuModClassic,
@@ -37,7 +37,7 @@ import {
     OsuModRelax,
     OsuPerformanceCalculator,
     ScoreInfo,
-    WorkingBeatmap 
+    WorkingBeatmap
 } from "../src";
 import type {HasSliderVelocity} from "../src/Interfaces/HitObjects/HasSliderVelocity";
 import {ControlPointInfo} from "../src/Parse/Sections/ControlPointInfo";
@@ -229,34 +229,25 @@ describe("Ruleset - osu!standard", () => {
     });
 
     describe("Difficulty", () => {
-        describe("OsuDifficultyCalculator", () => {
-            async function diffAttributes(path: string, mods: Mod[] = []): Promise<DifficultyAttributes> {
+        const osuEntries: { workingBeatmap: WorkingBeatmap; attributes: OsuDifficultyAttributes }[] = [];
+
+        beforeAll(async () => {
+            for (const path of beatmapFiles()) {
                 const decoded = await BeatmapDecoder.fromPath(path);
+                if (decoded.beatmapInfo.ruleset.ID !== 0)
+                    continue;
+
                 const workingBeatmap = new WorkingBeatmap(decoded);
-
-                return new OsuDifficultyCalculator(workingBeatmap).calculate(mods);
+                const attributes = new OsuDifficultyCalculator(workingBeatmap).calculate() as OsuDifficultyAttributes;
+                osuEntries.push({workingBeatmap, attributes});
             }
+        });
 
-            async function osuFiles(beatmapFiles: string[]): Promise<string[]> {
-                const files: string[] = [];
-
-                for (const path of beatmapFiles) {
-                    const decoded = await BeatmapDecoder.fromPath(path);
-
-                    if (decoded.beatmapInfo.ruleset.ID === 0)
-                        files.push(path);
-                }
-
-                return files;
-            }
-
+        describe("OsuDifficultyCalculator", () => {
             it("Every osu beatmap gets a plausible star rating", async () => {
-                const files = await osuFiles(beatmapFiles());
-                expect(files.length).toBeGreaterThan(0);
+                expect(osuEntries.length).toBeGreaterThan(0);
 
-                for (const path of files) {
-                    const attributes = await diffAttributes(path);
-
+                for (const {attributes} of osuEntries) {
                     expect(Number.isFinite(attributes.starRating)).toBeTruthy();
                     expect(attributes.starRating).toBeGreaterThan(0);
                     expect(attributes.starRating).toBeLessThan(15);
@@ -265,12 +256,9 @@ describe("Ruleset - osu!standard", () => {
             });
 
             it("Star rating components are populated", async () => {
-                const files = await osuFiles(beatmapFiles());
-                expect(files.length).toBeGreaterThan(0);
+                expect(osuEntries.length).toBeGreaterThan(0);
 
-                for (const path of files) {
-                    const attributes = await diffAttributes(path) as OsuDifficultyAttributes;
-
+                for (const {attributes} of osuEntries) {
                     expect(attributes.aimDifficulty).toBeGreaterThan(0);
                     expect(attributes.speedDifficulty).toBeGreaterThan(0);
                     expect(attributes.sliderFactor).toBeGreaterThan(0);
@@ -279,26 +267,22 @@ describe("Ruleset - osu!standard", () => {
             });
 
             it("Flashlight only counts with the mod", async () => {
-                const files = await osuFiles(beatmapFiles());
-                const path = files[0];
-                const flashlightMod = [new OsuModFlashlight()];
+                const {workingBeatmap, attributes} = osuEntries[0];
+                expect(attributes.flashlightDifficulty).toBeUndefined();
 
-                expect(
-                    (await diffAttributes(path) as OsuDifficultyAttributes).flashlightDifficulty
-                ).toBeUndefined();
+                const withFL = new OsuDifficultyCalculator(workingBeatmap).calculate(
+                    [new OsuModFlashlight()]
+                ) as OsuDifficultyAttributes;
 
-                expect(
-                    (await diffAttributes(path, flashlightMod) as OsuDifficultyAttributes).flashlightDifficulty
-                ).toBeGreaterThan(0);
+                expect(withFL.flashlightDifficulty).toBeGreaterThan(0);
             });
 
             it("Rate increasing mods raise the star rating", async () => {
-                const files = await osuFiles(beatmapFiles());
-                const path = files[0];
+                const {workingBeatmap, attributes} = osuEntries[0];
                 const withRateMod = [new OsuModDoubleTime()];
+                const withDT = new OsuDifficultyCalculator(workingBeatmap).calculate(withRateMod);
 
-                expect((await diffAttributes(path, withRateMod)).starRating)
-                    .toBeGreaterThan((await diffAttributes(path)).starRating);
+                expect(withDT.starRating).toBeGreaterThan(attributes.starRating);
             });
 
             it("Cognition falls back to whichever side is present", () => {
@@ -672,19 +656,7 @@ describe("Ruleset - osu!standard", () => {
             });
         });
 
-        describe("OsuDifficultyPerformance", () => {
-            async function diffAttributes(
-                path: string, mods: Mod[] = []
-            ): Promise<{ workingBeatmap: WorkingBeatmap, attributes: DifficultyAttributes }> {
-                const decoded = await BeatmapDecoder.fromPath(path);
-                const workingBeatmap = new WorkingBeatmap(decoded);
-
-                return {
-                    workingBeatmap,
-                    attributes: new OsuDifficultyCalculator(workingBeatmap).calculate(mods)
-                };
-            }
-
+        describe("OsuPerformanceCalculator", () => {
             function scoreInfo(
                 workingBeatmap: WorkingBeatmap,
                 attributes: DifficultyAttributes,
@@ -713,18 +685,6 @@ describe("Ruleset - osu!standard", () => {
                 );
             }
 
-            async function osuFiles(beatmapFiles: string[]): Promise<string[]> {
-                const files: string[] = [];
-                for (const path of beatmapFiles) {
-                    const decoded = await BeatmapDecoder.fromPath(path);
-
-                    if (decoded.beatmapInfo.ruleset.ID === 0)
-                        files.push(path);
-                }
-
-                return files;
-            }
-
             it("Hit windows are floored and narrowed", () => {
                 const hitWindows = new OsuHitWindows();
                 hitWindows.setDifficulty(7);
@@ -742,8 +702,7 @@ describe("Ruleset - osu!standard", () => {
             });
 
             it("Perfect score scores something", async () => {
-                const files = await osuFiles(beatmapFiles());
-                const {workingBeatmap, attributes} = await diffAttributes(files[0]);
+                const {workingBeatmap, attributes} = osuEntries[0];
                 const result = new OsuPerformanceCalculator().calculate(
                     scoreInfo(workingBeatmap, attributes), attributes
                 ) as OsuPerformanceAttributes;
@@ -756,8 +715,7 @@ describe("Ruleset - osu!standard", () => {
             });
 
             it("Misses and lost combo reduce performance", async () => {
-                const files = await osuFiles(beatmapFiles());
-                const {workingBeatmap, attributes} = await diffAttributes(files[0]);
+                const {workingBeatmap, attributes} = osuEntries[0];
 
                 const perfect = new OsuPerformanceCalculator().calculate(
                     scoreInfo(workingBeatmap, attributes), attributes
@@ -780,8 +738,7 @@ describe("Ruleset - osu!standard", () => {
             });
 
             it("Lower accuracy is worth less", async () => {
-                const files = await osuFiles(beatmapFiles());
-                const {workingBeatmap, attributes} = await diffAttributes(files[0]);
+                const {workingBeatmap, attributes} = osuEntries[0];
                 const totalObjects = workingBeatmap.beatmap.hitObjects.length;
                 const oks = Math.max(1, toInt(totalObjects * 0.15));
                 const accuracy = (300 * (totalObjects - oks) + 100 * oks) / (300 * totalObjects);
@@ -799,10 +756,9 @@ describe("Ruleset - osu!standard", () => {
             });
 
             it("Auto pilot removes aim value", async () => {
-                const files = await osuFiles(beatmapFiles());
-
+                const {workingBeatmap} = osuEntries[0];
                 const mods = [new OsuModAutopilot()];
-                const {workingBeatmap, attributes} = await diffAttributes(files[0], mods);
+                const attributes = new OsuDifficultyCalculator(workingBeatmap).calculate(mods);
                 const perfAttributes = new OsuPerformanceCalculator().calculate(
                     scoreInfo(workingBeatmap, attributes, mods), attributes
                 ) as OsuPerformanceAttributes;
@@ -811,10 +767,9 @@ describe("Ruleset - osu!standard", () => {
             });
 
             it("Relax removes speed and accuracy value", async () => {
-                const files = await osuFiles(beatmapFiles());
-
+                const {workingBeatmap} = osuEntries[0];
                 const mods = [new OsuModRelax()];
-                const {workingBeatmap, attributes} = await diffAttributes(files[0], mods);
+                const attributes = new OsuDifficultyCalculator(workingBeatmap).calculate(mods);
                 const perfAttributes = new OsuPerformanceCalculator().calculate(
                     scoreInfo(workingBeatmap, attributes, mods), attributes
                 ) as OsuPerformanceAttributes;
@@ -824,10 +779,7 @@ describe("Ruleset - osu!standard", () => {
             });
 
             it("Performance stays finite on every beatmap", async () => {
-                const files = await osuFiles(beatmapFiles());
-
-                for (const path of files) {
-                    const {workingBeatmap, attributes} = await diffAttributes(path);
+                for (const {workingBeatmap, attributes} of osuEntries) {
                     const perfAttributes = new OsuPerformanceCalculator().calculate(
                         scoreInfo(workingBeatmap, attributes), attributes
                     );
