@@ -147,7 +147,7 @@ mode's `src/Ruleset<Mode>/` directory.
 * Linting and import ordering are enforced by [Biome](https://biomejs.dev/)
   (`biome.json`). Run `npm run lint` before opening a pull request, or
   `npm run lint:fix` to apply safe fixes.
-* Classes, interfaces, types, and enums use `PascalCase`; methods, properties,
+* Classes, interfaces, types, and enums use `PascalCase`, methods, properties,
   and local variables use `camelCase`, keeping osu!'s domain vocabulary (`starRating`, `applyToBeatmap`,
   `WorkingBeatmap`) so a reader can move
   between the game's source and the library without translating.
