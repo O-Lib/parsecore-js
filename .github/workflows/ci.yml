@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [ master ]
     paths:
       - 'src/**'
       - 'tests/**'
@@ -14,7 +14,7 @@ on:
       - 'vitest.config.ts'
       - '.github/workflows/ci.yml'
   pull_request:
-    branches: [master]
+    branches: [ master ]
     paths:
       - 'src/**'
       - 'tests/**'
@@ -40,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ['20', '22', '24']
+        node-version: [ '22', '24' ]
 
     steps:
       - uses: actions/checkout@v4
