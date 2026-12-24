@@ -1,0 +1,50 @@
+name: 🐛 Bug Report
+description: Crashes, parse errors, or other incorrect behavior
+labels: ["Type: Bug", "Status: Needs Triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug!
+        For **wrong pp / star rating values**, please use the dedicated *PP / Star Rating Mismatch* template instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+      placeholder: Decoding this map throws an error, but osu! loads it fine...
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: The smallest code snippet that reproduces the issue. Attach the `.osu` file (zip it) or give the beatmap ID.
+      render: ts
+      placeholder: |
+        import { BeatmapDecoder } from "parsecore-js";
+
+        const beatmap = await BeatmapDecoder.fromPath("map.osu");
+    validations:
+      required: true
+  - type: textarea
+    id: traceback
+    attributes:
+      label: Full stack trace
+      description: If the bug is an exception, paste the complete stack trace.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: parsecore-js version
+      description: "`npm list parsecore-js`"
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime version & OS
+      placeholder: "Node.js 22.18.0 (or Bun / Deno / Browser), Windows 11"
+    validations:
+      required: true

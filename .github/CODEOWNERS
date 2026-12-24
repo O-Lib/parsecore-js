@@ -1,0 +1,33 @@
+# CODEOWNERS automatically assigns reviewers for changed files.
+# Last matching pattern takes precedence.
+
+# Default: all files
+* @Error44s @DevilPedrow
+
+# Core library
+/src/Parse/ @Error44s @DevilPedrow
+/src/Ruleset/ @Error44s @DevilPedrow
+/src/RulesetOsu/ @Error44s @DevilPedrow
+/src/RulesetTaiko/ @Error44s @DevilPedrow
+/src/RulesetCatch/ @Error44s @DevilPedrow
+/src/RulesetMania/ @Error44s @DevilPedrow
+/src/Enums/ @Error44s @DevilPedrow
+/src/Interfaces/ @Error44s @DevilPedrow
+/src/Utils/ @Error44s @DevilPedrow
+
+# GitHub configuration & CI
+/.github/ @Error44s @DevilPedrow
+
+# Documentation
+/docs/ @Error44s @DevilPedrow
+*.md @Error44s @DevilPedrow
+
+# Tests
+/tests/ @Error44s @DevilPedrow
+
+# Build, tooling & packaging
+package.json @Error44s @DevilPedrow
+package-lock.json @Error44s @DevilPedrow
+tsconfig.json @Error44s @DevilPedrow
+biome.json @Error44s @DevilPedrow
+vitest.config.ts @Error44s @DevilPedrow

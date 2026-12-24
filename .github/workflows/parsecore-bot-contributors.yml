@@ -1,0 +1,42 @@
+name: ParseCore Bot contributors
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 6 * * 1" # weekly, Monday 06:00 UTC
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: contributors
+  cancel-in-progress: false
+
+jobs:
+  contributors:
+    name: Refresh contributors
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mint app token
+        id: app-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify the logic
+        run: node .github/parsecore-bot/contributors.ts --self-test
+
+      - name: Refresh the contributors list
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+        run: node .github/parsecore-bot/contributors.ts
