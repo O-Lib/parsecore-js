@@ -1,0 +1,70 @@
+{
+  "name": "parsecore-js",
+  "version": "1.0.0",
+  "description": "A JavaScript library for osu! beatmaps: parsing, mods, star rating and performance points.",
+  "type": "module",
+  "files": [
+    "dist"
+  ],
+  "main": "dist/index.cjs",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown src/index.ts --format cjs,esm --dts --clean",
+    "prepublishOnly": "npm run lint && npm test && npm run build",
+    "test": "vitest run",
+    "test:parser": "vitest run tests/Parser.test.ts",
+    "test:ruleset": "vitest run tests/Ruleset.test.ts",
+    "test:rulesetOsu": "vitest run tests/RulesetOsu.test.ts",
+    "test:rulesetTaiko": "vitest run tests/RulesetTaiko.test.ts",
+    "test:rulesetCatch": "vitest run tests/RulesetCatch.test.ts",
+    "test:rulesetMania": "vitest run tests/RulesetMania.test.ts",
+    "test:utils": "vitest run tests/Utils.test.ts",
+    "test:watch": "vitest",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "clean_check": "knip",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "osu",
+    "beatmap",
+    "parser",
+    "mods",
+    "difficulty",
+    "performance",
+    "pp",
+    "star-rating"
+  ],
+  "author": "DevilPedrow <devilpedrow@olib.dev>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/O-Lib/parsecore-js.git"
+  },
+  "homepage": "https://github.com/O-Lib/parsecore-js#readme",
+  "bugs": {
+    "url": "https://github.com/O-Lib/parsecore-js/issues"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.4",
+    "@types/node": "^26.6.6",
+    "knip": "^6.48.0",
+    "tsdown": "^0.23.10",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}
