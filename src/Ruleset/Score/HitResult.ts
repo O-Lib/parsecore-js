@@ -105,22 +105,10 @@ export function isHit(hitResult: HitResult): boolean {
 export function affectsAccuracy(hitResult: HitResult): boolean {
     switch (hitResult) {
         case HitResult.ComboBreak:
-            return false
+            return false;
 
         default:
-            return isScorable(hitResult) && !isBonus(hitResult)
-    }
-}
-
-/** Returns whether `hitResult` is tracked for scoring, covering standard judgements, ticks, bonuses, {@link HitResult.ComboBreak}, and {@link HitResult.SliderTailHit}. */
-export function isScorable(hitResult: HitResult): boolean {
-    switch (hitResult) {
-        case HitResult.ComboBreak:
-        case HitResult.SliderTailHit:
-            return true
-
-        default:
-            return hitResult >= HitResult.Miss && hitResult < HitResult.IgnoreMiss
+            return isScorable(hitResult) && !isBonus(hitResult);
     }
 }
 
@@ -129,9 +117,21 @@ export function isBonus(hitResult: HitResult): boolean {
     switch (hitResult) {
         case HitResult.SmallBonus:
         case HitResult.LargeBonus:
-            return true
+            return true;
 
         default:
-            return false
+            return false;
+    }
+}
+
+/** Returns whether `hitResult` is tracked for scoring, covering standard judgements, ticks, bonuses, {@link HitResult.ComboBreak}, and {@link HitResult.SliderTailHit}. */
+function isScorable(hitResult: HitResult): boolean {
+    switch (hitResult) {
+        case HitResult.ComboBreak:
+        case HitResult.SliderTailHit:
+            return true;
+
+        default:
+            return hitResult >= HitResult.Miss && hitResult < HitResult.IgnoreMiss;
     }
 }

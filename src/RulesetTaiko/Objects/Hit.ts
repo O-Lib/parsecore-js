@@ -41,17 +41,17 @@ export class Hit extends TaikoStrongableHitObject {
 
     public set type(value: HitType) {
         if (this.type === value)
-            return
+            return;
 
-        const isRim = value === HitType.Rim
+        const isRim = value === HitType.Rim;
         const samples = this.samples.filter(
             s => s.name !== HitSampleInfo.hit_clap && s.name !== HitSampleInfo.hit_whistle
-        )
+        );
 
         if (isRim)
-            samples.push(this.createHitSampleInfo(HitSampleInfo.hit_clap))
+            samples.push(this.createHitSampleInfo(HitSampleInfo.hit_clap));
 
-        super.samples = samples
+        super.samples = samples;
     }
 
     /** Creates a {@link HitStrongNestedHit} anchored at `startTime` inheriting this hit's samples. */
@@ -65,7 +65,7 @@ export class Hit extends TaikoStrongableHitObject {
 }
 
 /** Nested bonus hit generated when a {@link Hit} is strong. */
-export class HitStrongNestedHit extends StrongNestedHitObject {
+class HitStrongNestedHit extends StrongNestedHitObject {
     /**
      * Creates a strong nested hit for a {@link Hit} object.
      *

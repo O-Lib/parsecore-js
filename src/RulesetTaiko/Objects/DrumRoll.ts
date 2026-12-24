@@ -134,7 +134,7 @@ export class DrumRoll extends TaikoStrongableHitObject implements HasPath {
 }
 
 /** Non-scoring nested strong hit attached to a {@link DrumRoll}; individual ticks handle strong bonus scoring. */
-export class DrumRollStrongNestedHit extends StrongNestedHitObject {
+class DrumRollStrongNestedHit extends StrongNestedHitObject {
     /**
      * Creates a strong nested hit for a {@link DrumRoll}.
      *
@@ -197,7 +197,7 @@ export class DrumRollTick extends TaikoStrongableHitObject {
 }
 
 /** Nested bonus hit generated when a {@link DrumRollTick} is strong. */
-export class DrumRollTickStrongNestedHit extends StrongNestedHitObject {
+class DrumRollTickStrongNestedHit extends StrongNestedHitObject {
     /**
      * Creates a strong nested hit for a {@link DrumRollTick}.
      *

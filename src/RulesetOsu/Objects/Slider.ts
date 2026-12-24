@@ -373,7 +373,7 @@ export class SliderTick extends OsuHitObject {
 }
 
 /** Base class for nested objects located at the end of a slider span ({@link SliderRepeat} and {@link SliderTailCircle}). */
-export abstract class SliderEndCircle extends HitCircle {
+abstract class SliderEndCircle extends HitCircle {
     /** Zero-based span index where this end circle occurs. */
     public repeatIndex: number = 0;
 

@@ -42,7 +42,7 @@ import {TaikoStrongableHitObject} from "./Objects/TaikoStrongableHitObject";
 import {Taiko} from "./Taiko";
 
 /** Beatmap containing converted osu!taiko hit objects. */
-export class TaikoBeatmap extends Beatmap<TaikoHitObject> {
+class TaikoBeatmap extends Beatmap<TaikoHitObject> {
     /** Returns formatted counts of hits, drum rolls, and swells in this beatmap. */
     public override getStatistics(): string[] {
         const hits = this.hitObjects.filter(h => h instanceof Hit).length;

@@ -46,7 +46,7 @@ import {Pattern} from "./Pattern";
 import {PatternGenerator} from "./PatternGenerator";
 
 /** Base class for legacy osu!mania pattern generators using {@link LegacyRandom} for deterministic osu!stable-compatible beatmap conversion. */
-export abstract class LegacyPatternGenerator extends PatternGenerator {
+abstract class LegacyPatternGenerator extends PatternGenerator {
     private _conversionDifficulty?: number;
 
     /** Starting column index for randomized placement (`1` in 8K mode to reserve column `0` as the special column, `0` otherwise). */

@@ -47,13 +47,13 @@ export function curvePositionAt(obj: HasPathWithRepeats, progress: number): Vect
  * @param obj - Path-bearing hit object with repeats.
  * @param progress - Normalized progress across all spans in `[0, 1]`.
  */
-export function progressAt(obj: HasPathWithRepeats, progress: number): number {
-    let p = progress * spanCount(obj) % 1
+function progressAt(obj: HasPathWithRepeats, progress: number): number {
+    let p = progress * spanCount(obj) % 1;
 
     if (spanAt(obj, progress) % 2 === 1)
-        p = 1 - p
+        p = 1 - p;
 
-    return p
+    return p;
 }
 
 /**
@@ -63,8 +63,8 @@ export function progressAt(obj: HasPathWithRepeats, progress: number): number {
  * @param obj - Path-bearing hit object with repeats.
  * @param progress - Normalized progress across all spans in `[0, 1]`.
  */
-export function spanAt(obj: HasPathWithRepeats, progress: number): number {
-    return toInt(progress * spanCount(obj))
+function spanAt(obj: HasPathWithRepeats, progress: number): number {
+    return toInt(progress * spanCount(obj));
 }
 
 /** Checks whether `obj` implements {@link HasPathWithRepeats}. */
