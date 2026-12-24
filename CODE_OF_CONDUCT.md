@@ -2,13 +2,13 @@
 
 ## Code of Conduct
 
-**A respectful, welcoming community around ParseCore, on GitHub and on Discord.**
+**A respectful, welcoming community around ParseCore-JS, on GitHub and on Discord.**
 
 </div>
 
 ### Our pledge
 
-We as members, contributors, and maintainers of ParseCore pledge to make
+We as members, contributors, and maintainers of ParseCore-JS pledge to make
 participation in our project and our community an experience free from
 harassment for everyone, regardless of age, body size, visible or invisible
 disability, ethnicity, sex characteristics, gender identity and expression,
@@ -37,7 +37,7 @@ Behaviour we do not tolerate:
 * Publishing another person's private information without their explicit
   permission.
 * Requests related to cheating, such as help with manipulating score
-  submission. ParseCore is a calculation library, not a cheating tool.
+  submission. ParseCore-JS is a calculation library, not a cheating tool.
 * Any other conduct that could reasonably be considered inappropriate in a
   professional setting.
 
@@ -54,7 +54,8 @@ when appropriate.
 
 ### Scope
 
-This Code of Conduct applies within all project spaces: the GitHub repository (issues, pull requests, discussions), the
+This Code of Conduct applies within all project spaces: the GitHub repository
+(issues, pull requests, discussions), the
 [Discord server](https://discord.gg/9p7whE7QxQ), and any other official channel.
 It also applies when someone is officially representing the project in public.
 

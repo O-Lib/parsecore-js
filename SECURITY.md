@@ -19,31 +19,28 @@ Send a report to [security@olib.dev](mailto:security@olib.dev) with the subject
 line:
 
 ```
-[parsecore-rust] Security Vulnerability Report
+[parsecore-js] Security Vulnerability Report
 ```
 
 Please include:
 
-* The affected versions (`cargo tree -p parsecore`).
+* The affected versions (`npm ls parsecore-js`).
 * Steps to reproduce. For a parser issue, attach the crafted `.osu` file.
-* The potential impact (a panic, resource exhaustion, and so on).
+* The potential impact (a crash, resource exhaustion, code execution, and so on).
 * A suggested fix, if you have one.
 
 ### What counts as a security issue
 
-ParseCore parses untrusted `.osu` files: bots and websites feed it maps supplied
-by users. Reports that are relevant to security include:
+ParseCore-JS parses untrusted `.osu` files: Discord bots, web services, and
+Node.js backends feed it maps supplied by users. Reports that are relevant to
+security include:
 
-* Crafted beatmap files that cause panics, hangs, or unbounded memory or CPU
-  usage (decompression bombs, pathological object counts, malformed sections).
-* Arithmetic that overflows or indexes out of bounds on input the decoder
-  accepts.
-* Denial of service vectors in the decoding or calculation pipeline.
-
-The crate has no dependencies and forbids `unsafe`, so memory safety bugs would
-have to come from the compiler rather than from this code. A panic on untrusted
-input is still a bug worth reporting: a caller that rates user supplied maps
-cannot catch one without unwinding.
+* Crafted beatmap files that cause unhandled crashes, event-loop hangs, or
+  unbounded memory or CPU usage (pathological slider curves, excessive repeat
+  counts, malformed sections).
+* Anything that could lead to code execution or prototype pollution from file
+  contents.
+* Denial of service vectors in the decoding, encoding, or calculation pipeline.
 
 ### Response timeline
 
@@ -54,8 +51,8 @@ cannot catch one without unwinding.
 ### Disclosure policy
 
 We follow responsible disclosure. Once a fix is publicly available, we publish a
-GitHub Security Advisory and, where it applies, a RustSec advisory. Reporters
-who wish to be credited are named in the release notes.
+GitHub Security Advisory. Reporters who wish to be credited are named in the
+release notes.
 
 <div align="center">
 
