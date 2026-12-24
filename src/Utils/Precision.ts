@@ -78,16 +78,3 @@ export function almostEqualsF32(
 export function definitelyBigger(value1: number, value2: number, acceptableDifference = F64_EPSILON): boolean {
     return value1 - acceptableDifference > value2;
 }
-
-/**
- * Checks whether `value1` exceeds `value2` by strictly more than `acceptableDifference` using `float32` arithmetic.
- *
- * @param value1 - Value expected to be larger.
- * @param value2 - Reference value.
- * @param acceptableDifference - Minimum margin required (defaults to `float32(1e-3)`).
- */
-export function definitelyBiggerF32(
-    value1: number, value2: number, acceptableDifference: number = F32_EPSILON
-): boolean {
-    return toF32(toF32(value1) - toF32(acceptableDifference)) > toF32(value2);
-}

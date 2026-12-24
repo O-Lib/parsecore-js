@@ -23,11 +23,14 @@
 /** Hit object that becomes visible ahead of its hit time by an approach preempt window. */
 export interface HasTimePreempt {
     /** Time before `startTime` at which the object first appears on screen, in milliseconds. */
-    readonly timePreempt: number
+    readonly timePreempt: number;
 }
 
-/** Checks whether `obj` implements {@link HasTimePreempt}. */
+/**
+ * Checks whether `obj` implements {@link HasTimePreempt}.
+ * @public
+ * */
 export function isHasTimePreempt(obj: unknown): obj is HasTimePreempt {
     return typeof obj === "object" && obj !== null
-        && "timePreempt" in obj
+        && "timePreempt" in obj;
 }

@@ -71,7 +71,7 @@ type ControlPointConstructor = abstract new (...args: unknown[]) => ControlPoint
  *
  * @typeParam T - Output object type populated during decoding.
  */
-export abstract class Decoder<T> {
+abstract class Decoder<T> {
     /** Latest legacy osu! file format version (`v14`). */
     public static readonly latest_version = 14;
     /** Maximum number of `Combo1`–`Combo8` colors recognized in the `[Colours]` section. */

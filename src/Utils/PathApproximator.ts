@@ -74,7 +74,7 @@ export function circularArcToPiecewiseLinear(controlPoints: Vector2[]): Vector2[
  * Approximates a Bezier curve defined by `controlPoints` as a piecewise-linear polyline
  * by evaluating it as a single-segment B-spline of degree `controlPoints.length - 1`.
  */
-export function bezierToPiecewiseLinear(controlPoints: Vector2[]): Vector2[] {
+function bezierToPiecewiseLinear(controlPoints: Vector2[]): Vector2[] {
     return bSplineToPiecewiseLinear(controlPoints, Math.max(1, controlPoints.length - 1));
 }
 

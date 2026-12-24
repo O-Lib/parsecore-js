@@ -23,11 +23,14 @@
 /** Object exposing a time interval used for grouping rhythm and difficulty objects (primarily in osu!taiko). */
 export interface HasInterval {
     /** Time interval associated with this object, in milliseconds. */
-    readonly interval: number
+    readonly interval: number;
 }
 
-/** Checks whether `obj` implements {@link HasInterval}. */
+/**
+ * Checks whether `obj` implements {@link HasInterval}.
+ * @public
+ * */
 export function isHasInterval(obj: unknown): obj is HasInterval {
     return typeof obj === "object" && obj !== null
-        && "interval" in obj
+        && "interval" in obj;
 }

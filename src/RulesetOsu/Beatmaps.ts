@@ -40,7 +40,7 @@ import {Spinner} from "./Objects/Spinner";
 import {Osu} from "./Osu";
 
 /** Decoded osu!standard beatmap containing {@link OsuHitObject} instances. */
-export class OsuBeatmap extends Beatmap<OsuHitObject> {
+class OsuBeatmap extends Beatmap<OsuHitObject> {
     /** Returns human-readable summary strings counting hit circles, sliders, and spinners in this beatmap. */
     public override getStatistics(): string[] {
         const circles = this.hitObjects.filter(c => c instanceof HitCircle).length;

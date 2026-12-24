@@ -1,0 +1,63 @@
+name: ParseCore Bot triage
+
+on:
+  pull_request_target:
+    types:
+      - opened
+      - edited
+      - synchronize
+      - reopened
+      - ready_for_review
+      - converted_to_draft
+      - review_requested
+      - review_request_removed
+      - closed
+  pull_request_review:
+    types: [submitted, dismissed]
+  issues:
+    types: [opened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: triage-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    name: Greet and label
+    runs-on: ubuntu-latest
+    if: ${{ github.event_name != 'pull_request_review' || github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - name: Mint app token
+        id: app-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify the logic
+        run: |
+          node .github/parsecore-bot/pr_welcome.ts --self-test
+          node .github/parsecore-bot/pr_labels.ts --self-test
+
+      - name: Welcome the pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+        run: node .github/parsecore-bot/pr_welcome.ts
+
+      - name: Apply labels
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+        run: node .github/parsecore-bot/pr_labels.ts
