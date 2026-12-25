@@ -1,8 +1,8 @@
 # Third party notice
 
-ParseCore has its own structure, its own data model and its own code, and no file of
-osu! is part of it. To give the same star ratings and pp as the game, it has to calculate with the same
-formulas and constants. Those come from [osu!](https://github.com/ppy/osu), which is under the MIT licence:
+ParseCore-JS is written in TypeScript, and no file of osu! is part of it. To give the same star ratings and pp as the
+game, it follows the structure of osu! and calculates with the same formulas and constants. Those come from
+[osu!](https://github.com/ppy/osu), which is under the MIT licence:
 
 > Copyright (c) 2026 ppy Pty Ltd <contact@ppy.sh>.
 >
@@ -20,5 +20,5 @@ formulas and constants. Those come from [osu!](https://github.com/ppy/osu), whic
 > TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-The name "osu!" belongs to ppy Pty Ltd. ParseCore is an independent project and is not affiliated with or endorsed by
+The name "osu!" belongs to ppy Pty Ltd. ParseCore-JS is an independent project and is not affiliated with or endorsed by
 ppy.
