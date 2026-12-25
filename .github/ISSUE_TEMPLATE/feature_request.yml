@@ -7,7 +7,7 @@ body:
     attributes:
       label: Problem statement
       description: What can't you do right now? Describe the problem, not just the solution.
-      placeholder: I want to read a beatmap's storyboard, but parsecore-js only decodes the beatmap itself...
+      placeholder: I want to read a beatmap's storyboard, but ParseCore-JS only decodes the beatmap itself...
     validations:
       required: true
   - type: textarea

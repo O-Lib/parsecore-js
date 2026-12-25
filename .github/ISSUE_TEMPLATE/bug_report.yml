@@ -30,8 +30,8 @@ body:
   - type: textarea
     id: traceback
     attributes:
-      label: Full stack trace
-      description: If the bug is an exception, paste the complete stack trace.
+      label: Error message and stack trace
+      description: If ParseCore-JS throws an error, paste all of it.
       render: text
   - type: input
     id: version
@@ -44,7 +44,8 @@ body:
   - type: input
     id: runtime
     attributes:
-      label: Runtime version & OS
-      placeholder: "Node.js 22.18.0 (or Bun / Deno / Browser), Windows 11"
+      label: Node.js version & OS
+      description: "`node -v`"
+      placeholder: "Node.js 22.18.0, Windows 11"
     validations:
       required: true

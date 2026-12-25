@@ -9,6 +9,8 @@ body:
         1. ParseCore-JS matches **the value the game itself awards**. Third-party calculators, bots and websites often lag behind after a rework, so a difference to *them* is usually not a bug.
         2. Right after a rework, even the website temporarily shows **old** values while millions of beatmaps and billions of scores are recalculated.
 
+        3. The last digits can differ, because JavaScript rounds a few functions in its own way. That's normal if the values are the same to ten decimal places.
+
         A report is valid when ParseCore-JS differs from what the game awards for a newly set score.
   - type: input
     id: beatmap
