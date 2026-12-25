@@ -50,7 +50,7 @@
 
 - name: "Scope: Rulesets"
   color: "5319e7"
-  description: "Relates to rulesets outside mods and difficulty"
+  description: "Relates to a game mode outside mods and pp"
 
 - name: "Scope: Scoring"
   color: "006b75"
@@ -66,12 +66,12 @@
 
 - name: "Scope: Typing"
   color: "1d76db"
-  description: "Relates to TypeScript types or tsc compliance"
+  description: "Relates to TypeScript types"
 
 # Priority
 - name: "Priority: Critical"
   color: "b60205"
-  description: "Must be resolved immediately — blocks release or causes data loss"
+  description: "Must be fixed right away because it blocks a release or loses data"
 
 - name: "Priority: High"
   color: "e11d48"
@@ -162,7 +162,7 @@
 
 - name: "PA: Awaiting Author"
   color: "e99695"
-  description: "Ball is in the author's court — changes or response needed"
+  description: "Waiting for changes or an answer from the author"
 
 - name: "PA: Awaiting CI"
   color: "d4c5f9"
@@ -187,15 +187,15 @@
 
 - name: "Semver: Patch"
   color: "c2e0c6"
-  description: "Bug fix — patch version bump (x.x.N)"
+  description: "Bug fix, raises the last number (x.x.N)"
 
 - name: "Semver: Minor"
   color: "bfd4f2"
-  description: "New feature — minor version bump (x.N.0)"
+  description: "New feature, raises the middle number (x.N.0)"
 
 - name: "Semver: Major"
   color: "e11d48"
-  description: "Breaking change — major version bump (N.0.0)"
+  description: "Breaking change, raises the first number (N.0.0)"
 
 # Review
 - name: "Review: Needs Tests"
@@ -208,7 +208,7 @@
 
 - name: "Review: Needs Types"
   color: "1d76db"
-  description: "Missing TypeScript types or tsc errors"
+  description: "Types are missing or wrong"
 
 - name: "Review: Security Concern"
   color: "b60205"
