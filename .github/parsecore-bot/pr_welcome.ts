@@ -35,31 +35,20 @@ export function renderWelcome(
     contributingUrl: string
 ): string {
     const opening = isFirstTime
-        ? `Welcome, @${author}, and thank you for your first contribution to parsecore-js.`
-        : `Thank you for the contribution, @${author}.`;
+        ? "Thanks for your first contribution to ParseCore-JS!"
+        : "Thanks for your pull request!";
 
-    const who = reviewers.length > 0 ? reviewers : maintainers;
-    const mention = who.map(name => `@${name}`).join(", ");
-    const reviewLine =
-        reviewers.length > 0
-            ? `The requested reviewers (${mention}) will look at this shortly.`
-            : `${mention} will review this shortly.`;
+    const who = (reviewers.length > 0 ? reviewers : maintainers).map(name => `@${name}`);
+    const mention = who.length > 1 ? `${who.slice(0, -1).join(", ")} and ${who[who.length - 1]}` : who[0];
 
     return [
-        MARKER,
-        "## Thanks for your pull request",
-        "",
+        `${MARKER}\n## Hi @${author}`,
         opening,
-        "",
-        "The automated checks run on every push; their result appears in a " +
-            "separate review comment below. A maintainer then goes through the " +
-            "change by hand, so please allow a little time for a human review.",
-        "",
-        reviewLine,
-        "",
-        "While you wait, please make sure the checklist in the pull request " +
-            `template is complete. Our contribution guide is in [CONTRIBUTING.md](${contributingUrl}).`
-    ].join("\n");
+        "Our automated checks run after every push, and you'll find the results in a separate comment. " +
+            `${mention} will also review the change by hand, which can take a little while.`,
+        "In the meantime, please make sure the checklist in your pull request is complete. " +
+            `If you're unsure about something, have a look at [CONTRIBUTING.md](${contributingUrl}).`
+    ].join("\n\n");
 }
 
 interface PullResponse {
@@ -126,7 +115,9 @@ function selfTest(): number {
     check("links the contribution guide", first.includes(url), true);
 
     const repeat = renderWelcome("octocat", false, ["reviewer1"], MAINTAINERS, url);
-    check("returning contributor greeting", repeat.includes("Thank you for the contribution"), true);
+    check("returning contributor greeting", repeat.includes("Thanks for your pull request"), true);
+    const several = renderWelcome("octocat", false, ["one", "two", "three"], MAINTAINERS, url);
+    check("lists several reviewers", several.includes("@one, @two and @three will"), true);
     check("pings requested reviewer", repeat.includes("@reviewer1"), true);
     check("does not name unrequested maintainer", !repeat.includes("@DevilPedrow"), true);
 

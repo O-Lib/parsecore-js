@@ -130,7 +130,7 @@ async function runCi(): Promise<number> {
     if (existing.length === 0) {
         await gh.request("POST", gh.repoPath("/pulls"), {
             title: "docs: update the contributors list",
-            body: "Automated refresh of the contributors grid in the README.",
+            body: "This updates the list of contributors in the README.",
             head: BRANCH,
             base
         });

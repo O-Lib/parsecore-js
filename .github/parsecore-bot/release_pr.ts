@@ -224,7 +224,9 @@ async function runCi(): Promise<number> {
     await putFile(gh, CHANGELOG_PATH, mergedBody, branch, `docs: changelog for ${version}`);
 
     const title = `release: v${version}`;
-    const prBody = `Automated release PR.\n\n${section}`;
+    const prBody =
+        `This gets version ${version} ready: it updates the version number and the changelog.\n\n` +
+        `After merging, publish a GitHub release with the tag \`v${version}\` to put it on npm.\n\n${section}`;
     const existingPr = await gh.request<PullResponse[]>(
         "GET",
         gh.repoPath(`/pulls?state=open&head=${encodeURIComponent(`${repoInfo.owner.login}:${branch}`)}`)
