@@ -97,10 +97,10 @@ function templateCheck(cfg: CheckConfig, body: string): Result {
     const summary = body.match(/## Summary([\s\S]*?)(\n#|\n---|$)/);
     const text = (summary ? summary[1] : "").replace(/<!--[\s\S]*?-->/g, "");
     if (text.replace("Closes #", "").trim().length < 10) {
-        problems.push("summary missing");
+        problems.push("the summary is missing or too short");
     }
     if (!/- \[x\]/i.test(body)) {
-        problems.push("no Type of Change ticked");
+        problems.push("no type of change is ticked");
     }
     const ok = problems.length === 0;
     return {
