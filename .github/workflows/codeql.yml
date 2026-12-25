@@ -42,7 +42,7 @@ jobs:
             );
             core.setOutput('has_ts', hasTs ? 'true' : 'false');
 
-      - name: Skip — no TypeScript files changed
+      - name: Skip if no TypeScript files changed
         if: github.event_name == 'pull_request' && steps.changed.outputs.has_ts == 'false'
         run: echo "No TypeScript files changed, skipping CodeQL analysis."
 
