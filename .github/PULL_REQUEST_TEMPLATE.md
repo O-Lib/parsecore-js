@@ -1,4 +1,4 @@
-### Summary
+## Summary
 
 <!-- What does this pull request do? Keep it short. -->
 
@@ -33,7 +33,7 @@ Fill this in for anything that can change a computed value. Write N/A only if
 the change cannot possibly move a number.
 -->
 
-**Values affected:** <!-- none, or: catch star rating on beatmaps with hyper-dashes -->
+**Values affected:** <!-- none, or: catch star rating on beatmaps with hyper dashes -->
 
 **How you checked it:**
 
@@ -51,9 +51,10 @@ first place, so a wrong change to both would still look green.
 npm test
 npm run lint
 npm run typecheck
+npm run clean_check
 ```
 
-<!-- Paste anything worth seeing, such as a before-and-after value. -->
+<!-- Paste anything worth seeing, such as a before and after value. -->
 
 ---
 
@@ -68,7 +69,7 @@ N/A
 ### Checklist
 
 - [ ] No value the library already gets right has moved, or the change is the point and is evidenced above
-- [ ] Precision and ordering details left intact (`Math.fround` / `f32` narrowing, whole-number exponents, integer truncation, draw order)
+- [ ] Precision and ordering details left intact (`toF32`, `toInt`, `pow`, `roundHalfEven`, `LegacySortHelper`, the order of random numbers)
 - [ ] Tests added or updated
-- [ ] `npm test`, `npm run lint`, and `npm run typecheck` are clean
+- [ ] `npm test`, `npm run lint`, `npm run typecheck` and `npm run clean_check` are clean
 - [ ] Documentation updated where it says something different now
