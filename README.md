@@ -84,16 +84,32 @@ The examples are in TypeScript. In plain JavaScript, leave out the `type` import
 You can keep `difficulty` and use it for as many scores as you like, as long as the map and the mods stay the same. If you
 already have the file as text, use `BeatmapDecoder.fromText(text)`.
 
-#### Other modes
+#### Converting to other modes
 
-Replace `Osu` in the names with `Taiko`, `Catch` or `Mania`. If the map was made for osu!, it's converted for you.
+Swap `Osu` in the names for `Taiko`, `Catch` or `Mania` to rate the same map as a convert. The calculators convert it
+for you. Like in the game, this is meant for maps that were made for osu!.
+
+To look at the converted map itself, call `getPlayableBeatmap` with the number of the mode: `0` is osu!, `1` taiko, `2`
+catch and `3` mania.
 
 ```ts
-import {BeatmapDecoder, ManiaDifficultyCalculator, ManiaModKey4, WorkingBeatmap} from "parsecore-js";
+import {
+    BeatmapDecoder,
+    type ManiaBeatmap,
+    ManiaDifficultyCalculator,
+    ManiaModKey4,
+    WorkingBeatmap
+} from "parsecore-js";
 
 const beatmap = await BeatmapDecoder.fromPath("map.osu");
-const difficulty = new ManiaDifficultyCalculator(new WorkingBeatmap(beatmap)).calculate([new ManiaModKey4()]);
-console.log(`${difficulty.starRating} stars with four keys`);
+const mods = [new ManiaModKey4()];
+const workingBeatmap = new WorkingBeatmap(beatmap);
+
+const converted = workingBeatmap.getPlayableBeatmap(mods, 3) as ManiaBeatmap;
+console.log(`${converted.totalColumns} columns`);
+
+const difficulty = new ManiaDifficultyCalculator(workingBeatmap).calculate(mods);
+console.log(`${difficulty.starRating} stars`);
 ```
 
 Each mode counts its hits under different names in `HitResult`:
