@@ -124,16 +124,8 @@ export function norm(p: number, ...values: number[]): number {
     return pow(sum, 1 / p);
 }
 
-/**
- * Evaluates an exponential bell curve centered at `mean` with decay scaled by `Math.E / width^2`.
- *
- * @param x - Input value.
- * @param mean - Center point where the curve peaks at `multiplier`.
- * @param width - Spread parameter controlling how quickly the curve falls off.
- * @param multiplier - Peak amplitude (defaults to `1`).
- */
-export function bellCurve(x: number, mean: number, width: number, multiplier = 1): number {
-    return multiplier * Math.exp(Math.E * -(pow(x - mean, 2) / pow(width, 2)));
+export function gaussianCurve(x: number, mean: number, width: number, height = 1): number {
+    return height * Math.exp(-0.5 * (pow(x - mean, 2) / pow(width, 2)));
 }
 
 /**
@@ -226,4 +218,8 @@ export function erfInv(x: number): number {
     const c = x >= 0.85 ? pow((x - 0.85) / 0.293, 8) : 0;
 
     return sign * (Math.sqrt(baseApproximate) + c);
+}
+
+export function probabilityNormal(z: number, sigma: number): number {
+    return erf(z / (sigma * SQRT2));
 }
