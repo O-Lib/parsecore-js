@@ -44,12 +44,13 @@ import {Banana} from "../Objects/BananaShower";
 import type {CatchHitObject} from "../Objects/CatchHitObject";
 import {TinyDroplet} from "../Objects/Droplet";
 import {CatchDifficultyAttributes, CatchPerformanceAttributes} from "./CatchAttributes";
-import {CatchDifficultyHitObject} from "./CatchDifficultyHitObject";
+import {CatchDifficultyHitObject} from "./Preprocessing/CatchDifficultyHitObject.ts";
+import type {Flow} from "./Preprocessing/Flow.ts";
 import {Movement} from "./Skills/Movement";
 
 /** Computes osu!catch star rating and difficulty attributes using the {@link Movement} strain skill. */
 export class CatchDifficultyCalculator extends DifficultyCalculator {
-    private readonly difficulty_multiplier = 4.59;
+    private readonly difficulty_multiplier = 5.94;
 
     /**
      * Initializes an osu!catch difficulty calculator for a working beatmap (ruleset ID `2`).
@@ -84,6 +85,7 @@ export class CatchDifficultyCalculator extends DifficultyCalculator {
      */
     protected createDifficultyHitObjects(beatmap: Beatmap, mods: Mod[]): DifficultyHitObject[] {
         const objects: DifficultyHitObject[] = [];
+        const flows: Flow[] = [];
 
         const clockRate = ModUtils.calculateRateWithMods(mods);
         const difficulty = beatmap.difficulty;
@@ -97,7 +99,7 @@ export class CatchDifficultyCalculator extends DifficultyCalculator {
                 1 - toF32(
                     Math.max(
                         0,
-                        toF32(difficulty.circleSize - toF32(5.5))
+                        toF32(difficulty.circleSize - 6)
                     ) * toF32(0.0625)
                 )
             )
@@ -114,7 +116,8 @@ export class CatchDifficultyCalculator extends DifficultyCalculator {
                     clockRate,
                     objects,
                     objects.length,
-                    halfCatcherWidth
+                    halfCatcherWidth,
+                    flows
                 ));
 
             lastObject = hitObject;
@@ -124,15 +127,17 @@ export class CatchDifficultyCalculator extends DifficultyCalculator {
     }
 
     /** Creates the single {@link Movement} skill evaluated for osu!catch difficulty. */
-    protected override createSkills(_beatmap: Beatmap, mods: Mod[]): Skill[] {
+    protected override createSkills(beatmap: Beatmap, mods: Mod[]): Skill[] {
         return [
-            new Movement(mods)
+            new Movement(mods, beatmap.difficulty.circleSize)
         ];
     }
 }
 
 /** Computes osu!catch performance points (pp) from score statistics, combo, accuracy, effective approach rate, and active mods. */
 export class CatchPerformanceCalculator extends PerformanceCalculator {
+    private readonly performance_multiplier = 1.01;
+
     private count300: number = 0;
     private count100: number = 0;
     private count50: number = 0;
@@ -175,12 +180,8 @@ export class CatchPerformanceCalculator extends PerformanceCalculator {
         this.countMiss = Math.max(misses + largeTickMisses, 0);
 
         const scoreMaxCombo = clamp(score.maxCombo, 0, catchAttributes.maxCombo);
-        const numTotalHits = this.totalComboHits;
-        const lengthBonus = 0.95 + 0.3 * Math.min(1, numTotalHits / 2500) +
-            (numTotalHits > 2500 ? Math.log10(numTotalHits / 2500) * 0.475 : 0);
 
-        let value = pow(5 * Math.max(1, catchAttributes.starRating / 0.0049) - 4, 2) / 100000;
-        value *= lengthBonus;
+        let value = pow(5 * Math.max(1, catchAttributes.starRating / 0.0049) - 4, 2.1) / 210000;
         value *= pow(0.97, this.countMiss);
 
         if (catchAttributes.maxCombo > 0)
@@ -216,14 +217,22 @@ export class CatchPerformanceCalculator extends PerformanceCalculator {
                 value *= 1.01 + 0.04 * (11 - Math.min(11, approachRate));
         }
 
-        if (score.mods.some(m => m instanceof ModFlashlight))
-            value *= 1.35 * lengthBonus;
+        if (score.mods.some(m => m instanceof ModFlashlight)) {
+            const totalCombo = this.totalComboHits;
+            const flashlightLengthBonus = 1.35 * (
+                0.95 + 0.3 * Math.min(1, totalCombo / 2500) +
+                (totalCombo > 2500 ? Math.log10(totalCombo / 2500) * 0.475 : 0)
+            );
+
+            value *= flashlightLengthBonus;
+        }
 
         value *= pow(this.accuracy, 5.5);
 
         if (score.mods.some(m => m instanceof ModNoFail))
             value *= Math.max(0.9, 1 - 0.02 * this.countMiss);
 
+        value *= this.performance_multiplier;
         return new CatchPerformanceAttributes(value);
     }
 }

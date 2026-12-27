@@ -20,22 +20,28 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+import {HarmonicSeries} from "../../../Ruleset/Difficulty/Aggregation.ts";
 import type {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHitObject";
 import {StrainDecaySkill} from "../../../Ruleset/Difficulty/Skills/StrainDecaySkill";
 import type {Mod} from "../../../Ruleset/Mods/Mod";
+import {pow} from "../../../Utils/DiffUtils.ts";
+import {lerp} from "../../../Utils/MathUtils.ts";
 import {MovementEvaluator} from "../Evaluators/MovementEvaluator";
 
 /** Strain skill measuring horizontal catcher movement difficulty across an osu!catch beatmap using `750` ms strain sections. */
 export class Movement extends StrainDecaySkill {
     protected override skillMultiplier = 1;
-    protected override strainDecayBase = 0.2;
+    protected override strainDecayBase = 0.05;
 
     /**
      * Initializes the osu!catch movement skill with the active mods.
      *
      * @param mods - Mods active during difficulty calculation.
      */
-    constructor(mods: Mod[]) {
+    constructor(
+        mods: Mod[],
+        private readonly circleSize: number
+    ) {
         super(mods);
     }
 
@@ -47,8 +53,34 @@ export class Movement extends StrainDecaySkill {
         return 750;
     }
 
+    public override get difficultyValue(): number {
+        if (this.objectDifficulties.length === 0)
+            return 0;
+
+        const reduced_difficulty_sections = 40;
+        const reduced_difficulty_base_line = 0.5;
+        const reduced_difficulty_power = 0.5;
+
+        const peaks = this.getCurrentStrainPeaks();
+
+        for (
+            let sectionLength = 0;
+            sectionLength < Math.min(reduced_difficulty_sections, peaks.length);
+            sectionLength++
+        ) {
+            const scale = pow(
+                Math.min(1, sectionLength / reduced_difficulty_sections),
+                reduced_difficulty_power
+            );
+            peaks[sectionLength] *= lerp(reduced_difficulty_base_line, 1, scale);
+        }
+
+        const {difficulty} = HarmonicSeries.reduce(peaks, 15, 0.7);
+        return difficulty;
+    }
+
     /** Evaluates per-object movement strain via {@link MovementEvaluator.evaluateDifficultyOf}. */
     protected override strainValueOf(current: DifficultyHitObject): number {
-        return MovementEvaluator.evaluateDifficultyOf(current);
+        return MovementEvaluator.evaluateDifficultyOf(current, this.circleSize);
     }
 }

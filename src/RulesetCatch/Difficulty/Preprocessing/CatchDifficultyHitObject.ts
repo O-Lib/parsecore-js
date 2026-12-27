@@ -20,11 +20,13 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-import {DifficultyHitObject} from "../../Ruleset/Difficulty/DifficultyHitObject";
-import type {HitObject} from "../../Ruleset/Objects/HitObject";
-import {toF32} from "../../Utils/ConvertNumber";
-import {clamp} from "../../Utils/MathUtils";
-import type {PalpableCatchHitObject} from "../Objects/PalpableCatchHitObject";
+import {Direction} from "../../../Enums/Direction.ts";
+import {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHitObject.ts";
+import type {HitObject} from "../../../Ruleset/Objects/HitObject.ts";
+import {toF32} from "../../../Utils/ConvertNumber.ts";
+import {clamp} from "../../../Utils/MathUtils.ts";
+import type {PalpableCatchHitObject} from "../../Objects/PalpableCatchHitObject.ts";
+import {Flow} from "./Flow.ts";
 
 /** Difficulty hit object wrapper for osu!catch, normalizing horizontal coordinates to a reference catcher width and simulating minimum catcher movement between consecutive catchable objects. */
 export class CatchDifficultyHitObject extends DifficultyHitObject {
@@ -49,8 +51,9 @@ export class CatchDifficultyHitObject extends DifficultyHitObject {
     public lastPlayerPosition!: number;
     /** Signed normalized distance moved by the simulated catcher (`playerPosition - lastPlayerPosition` in `float32`), accounting for catcher width and positioning error margin. */
     public distanceMoved!: number;
-    /** Signed normalized distance from {@link lastPlayerPosition} to the exact center {@link normalizedPosition} of {@link baseObject}, stored as `float32`. */
-    public exactDistanceMoved!: number;
+    public distance!: number;
+    public movementDirection: Direction = Direction.None;
+    public flow: Flow;
 
     /**
      * Wraps a palpable osu!catch hit object, normalizes positions against `halfCatcherWidth`,
@@ -65,7 +68,7 @@ export class CatchDifficultyHitObject extends DifficultyHitObject {
      */
     constructor(
         hitObject: HitObject, lastObject: HitObject, clockRate: number, objects: DifficultyHitObject[], index: number,
-        halfCatcherWidth: number
+        halfCatcherWidth: number, flows: Flow[]
     ) {
         super(hitObject, lastObject, clockRate, objects, index);
 
@@ -76,6 +79,19 @@ export class CatchDifficultyHitObject extends DifficultyHitObject {
         this.strainTime = Math.max(40, this.deltaTime);
 
         this.setMovementState();
+
+        const previous = this.previous() as CatchDifficultyHitObject;
+
+        if (
+            previous !== undefined &&
+            (previous.flow.movementDirection === this.movementDirection || this.movementDirection === Direction.None)
+        ) {
+            previous.flow.add(this);
+            this.flow = previous.flow;
+        } else {
+            this.flow = new Flow([this], flows, flows.length);
+            flows.push(this.flow);
+        }
     }
 
     /**
@@ -86,7 +102,7 @@ export class CatchDifficultyHitObject extends DifficultyHitObject {
     private setMovementState(): void {
         const previousCatchObject = this.previous() as CatchDifficultyHitObject;
 
-        this.lastPlayerPosition = this.index === 0 ? this.lastNormalizedPosition : previousCatchObject.playerPosition;
+        this.lastPlayerPosition = previousCatchObject?.playerPosition ?? this.lastNormalizedPosition;
         this.playerPosition = clamp(
             this.lastPlayerPosition,
             toF32(this.normalizedPosition - (
@@ -97,9 +113,11 @@ export class CatchDifficultyHitObject extends DifficultyHitObject {
             ))
         );
         this.distanceMoved = toF32(this.playerPosition - this.lastPlayerPosition);
-        this.exactDistanceMoved = toF32(this.normalizedPosition - this.lastPlayerPosition);
+        this.distance = toF32(this.normalizedPosition - this.lastNormalizedPosition);
 
         if (this.lastObject.hyperDash)
-            this.playerPosition = this.normalizedPosition
+            this.playerPosition = this.normalizedPosition;
+
+        this.movementDirection = Math.sign(this.distanceMoved) as Direction;
     }
 }
