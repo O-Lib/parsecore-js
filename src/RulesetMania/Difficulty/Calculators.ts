@@ -44,7 +44,7 @@ import {Strain} from "./Skills/Strain";
 
 /** Evaluates osu!mania star rating and maximum combo using the per-column and overall {@link Strain} skill. */
 export class ManiaDifficultyCalculator extends DifficultyCalculator {
-    private readonly difficulty_multiplier = 0.018;
+    private readonly difficulty_multiplier = 0.019;
 
     /**
      * Initializes an osu!mania difficulty calculator for the given working beatmap.

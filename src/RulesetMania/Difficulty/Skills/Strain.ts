@@ -20,8 +20,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+import {GeometricSeries} from "../../../Ruleset/Difficulty/Aggregation.ts";
 import type {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHitObject";
 import {StrainDecaySkill} from "../../../Ruleset/Difficulty/Skills/StrainDecaySkill";
+import {VariableLengthStrainSkill} from "../../../Ruleset/Difficulty/Skills/VariableLengthStrainSkill.ts";
 import type {Mod} from "../../../Ruleset/Mods/Mod";
 import {pow} from "../../../Utils/DiffUtils";
 import {IndividualStrainEvaluator} from "../Evaluators/IndividualStrainEvaluator";
@@ -29,15 +31,12 @@ import {OverallStrainEvaluator} from "../Evaluators/OverallStrainEvaluator";
 import type {ManiaDifficultyHitObject} from "../ManiaDifficultyHitObject";
 
 /** osu!mania strain skill combining decaying per-column peak strain with global cross-column strain. */
-export class Strain extends StrainDecaySkill {
+export class Strain extends VariableLengthStrainSkill {
     private readonly individual_decay_base = 0.125;
     private readonly overall_decay_base = 0.3;
     private readonly individualStrains: number[];
     private highestIndividualStrain: number = 0;
     private overallStrain: number;
-
-    protected override skillMultiplier = 1;
-    protected override strainDecayBase = 1;
 
     /**
      * Initializes the mania strain skill for the specified column count.
@@ -51,6 +50,10 @@ export class Strain extends StrainDecaySkill {
         this.overallStrain = 1;
     }
 
+    public override get difficultyValue(): number {
+        return GeometricSeries.reduceStrains(this.getCurrentStrainPeaks());
+    }
+
     /**
      * Decays and updates the current column's individual strain (`0.125/s` base) and overall strain (`0.3/s` base),
      * keeping the peak individual strain across simultaneous chords (`deltaTime <= 1` ms),
@@ -58,7 +61,7 @@ export class Strain extends StrainDecaySkill {
      *
      * @param current - {@link ManiaDifficultyHitObject} to evaluate.
      */
-    protected override strainValueOf(current: DifficultyHitObject): number {
+    protected override strainValueAt(current: DifficultyHitObject): number {
         const maniaCurrent = current as ManiaDifficultyHitObject;
 
         this.individualStrains[maniaCurrent.column] = this.applyDecay(
@@ -71,10 +74,10 @@ export class Strain extends StrainDecaySkill {
             : this.individualStrains[maniaCurrent.column];
 
 
-        this.overallStrain = this.applyDecay(this.overallStrain, maniaCurrent.deltaTime, this.overall_decay_base)
-        this.overallStrain += OverallStrainEvaluator.evaluateDifficultyOf(current)
+        this.overallStrain = this.applyDecay(this.overallStrain, maniaCurrent.deltaTime, this.overall_decay_base);
+        this.overallStrain += OverallStrainEvaluator.evaluateDifficultyOf(current);
 
-        return this.highestIndividualStrain + this.overallStrain - this.currentStrain
+        return this.highestIndividualStrain + this.overallStrain;
     }
 
     /**
@@ -89,10 +92,10 @@ export class Strain extends StrainDecaySkill {
             this.highestIndividualStrain, time - (current.previous()?.startTime ?? 0), this.individual_decay_base
         ) + this.applyDecay(
             this.overallStrain, time - (current.previous()?.startTime ?? 0), this.overall_decay_base
-        )
+        );
     }
 
     private applyDecay(value: number, deltaTime: number, decayBase: number): number {
-        return value * pow(decayBase, deltaTime / 1000)
+        return value * pow(decayBase, deltaTime / 1000);
     }
 }
