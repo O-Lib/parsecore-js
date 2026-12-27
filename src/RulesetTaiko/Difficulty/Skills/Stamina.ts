@@ -26,6 +26,7 @@ import type {Mod} from "../../../Ruleset/Mods/Mod";
 import {logistic, pow, reverseLerp} from "../../../Utils/DiffUtils";
 import {StaminaEvaluator} from "../Evaluators/StaminaEvaluator";
 import type {TaikoDifficultyHitObject} from "../Preprocessing/TaikoDifficultyHitObject";
+import {GeometricSeries} from "../../../Ruleset/Difficulty/Aggregation.ts";
 
 /**
  * Strain skill measuring osu!taiko tapping stamina, supporting both full multi-color stamina
@@ -49,6 +50,10 @@ export class Stamina extends StrainSkill {
         private readonly isConvert: boolean
     ) {
         super(mods);
+    }
+
+    public override get difficultyValue(): number {
+        return GeometricSeries.reduce(this.getCurrentStrainPeaks())
     }
 
     /**
@@ -84,7 +89,7 @@ export class Stamina extends StrainSkill {
     protected override calculateInitialStrain(time: number, current: DifficultyHitObject): number {
         return this.singleColourStamina
             ? 0
-            : this.currentStrain * this.strainDecay(time - (current.previous()?.startTime ?? 0));
+            : this.currentStrain * this.strainDecay(time - current.previous()!.startTime);
     }
 
     private strainDecay(ms: number): number {

@@ -37,7 +37,7 @@ import type {ScoreInfo} from "../../Ruleset/Score/ScoreInfo";
 import type {WorkingBeatmap} from "../../Ruleset/WorkingBeatmap";
 import {sum} from "../../Utils/Array";
 import {toInt} from "../../Utils/ConvertNumber";
-import {erf, erfInv, logistic, norm, pow, reverseLerp, SQRT2} from "../../Utils/DiffUtils";
+import {erf, erfInv, logistic, norm, pow, probabilityNormal, reverseLerp, SQRT2} from "../../Utils/DiffUtils";
 import {ModUtils} from "../../Utils/ModUtils";
 import {TaikoModRelax} from "../Mods/TaikoModRelax";
 import {TaikoHitWindows} from "../Score/TaikoHitWindows";
@@ -407,7 +407,7 @@ export class TaikoPerformanceCalculator extends PerformanceCalculator {
         const monoAccuracyScalingShift = 500 - 100 * (attributes.monoStaminaFactor * 3);
 
         return difficultyValue * pow(
-            erf(monoAccuracyScalingShift / (SQRT2 * this.estimatedUnstableRate)),
+            probabilityNormal(monoAccuracyScalingShift, this.estimatedUnstableRate),
             2 + attributes.monoStaminaFactor
         );
     }

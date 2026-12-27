@@ -38,24 +38,24 @@ export class ColourEvaluator {
      * @param current - Taiko difficulty hit object to evaluate.
      */
     public static evaluateDifficultyOf(current: DifficultyHitObject): number {
-        const taikoObject = current as TaikoDifficultyHitObject
-        const colourData = taikoObject.colourData
+        const taikoObject = current as TaikoDifficultyHitObject;
+        const colourData = taikoObject.colourData;
 
-        let difficulty = 0
+        let difficulty = 0;
 
         if (colourData.monoStreak?.firstHitObject === current)
-            difficulty += ColourEvaluator.evaluateMonoStreakDifficulty(colourData.monoStreak)
+            difficulty += ColourEvaluator.evaluateMonoStreakDifficulty(colourData.monoStreak);
 
         if (colourData.alternatingMonoPattern?.firstHitObject === current)
-            difficulty += ColourEvaluator.evaluateAlternatingMonoPatternDifficulty(colourData.alternatingMonoPattern)
+            difficulty += ColourEvaluator.evaluateAlternatingMonoPatternDifficulty(colourData.alternatingMonoPattern);
 
         if (colourData.repeatingHitPattern?.firstHitObject === current)
-            difficulty += ColourEvaluator.evaluateRepeatingHitPatternsDifficulty(colourData.repeatingHitPattern)
+            difficulty += ColourEvaluator.evaluateRepeatingHitPatternsDifficulty(colourData.repeatingHitPattern);
 
-        const consistencyPenalty = ColourEvaluator.consistentRatioPenalty(taikoObject)
+        const consistencyPenalty = ColourEvaluator.consistentRatioPenalty(taikoObject);
 
-        difficulty *= consistencyPenalty
-        return difficulty
+        difficulty *= consistencyPenalty;
+        return difficulty;
     }
 
     /**
@@ -65,7 +65,7 @@ export class ColourEvaluator {
     private static evaluateMonoStreakDifficulty(monoStreak: MonoStreak): number {
         return logistic(Math.E * monoStreak.index - 2 * Math.E) *
             ColourEvaluator.evaluateAlternatingMonoPatternDifficulty(monoStreak.parent) *
-            0.5
+            0.5;
     }
 
     /**
@@ -74,7 +74,7 @@ export class ColourEvaluator {
      */
     private static evaluateAlternatingMonoPatternDifficulty(monoPattern: AlternatingMonoPattern): number {
         return logistic(Math.E * monoPattern.index - 2 * Math.E) *
-            ColourEvaluator.evaluateRepeatingHitPatternsDifficulty(monoPattern.parent)
+            ColourEvaluator.evaluateRepeatingHitPatternsDifficulty(monoPattern.parent);
     }
 
     /**
@@ -82,7 +82,7 @@ export class ColourEvaluator {
      * awarding lower values to recently repeated patterns and approaching `2` for longer or novel intervals.
      */
     private static evaluateRepeatingHitPatternsDifficulty(hitPattern: RepeatingHitPatterns): number {
-        return 2 * (1 - logistic(Math.E * hitPattern.repetitionInterval - 2 * Math.E))
+        return 2 * (1 - logistic(Math.E * hitPattern.repetitionInterval - 2 * Math.E));
     }
 
     /**
@@ -103,7 +103,7 @@ export class ColourEvaluator {
         const previousObject = current.previous(1) as TaikoDifficultyHitObject;
 
         for (let i = 0; i < maxObjectToCheck; i++) {
-            if (current.index <= 1)
+            if (previousObject === undefined)
                 break;
 
             const currentRatio = current.rhythmData.ratio;
@@ -121,7 +121,7 @@ export class ColourEvaluator {
         }
 
         if (consistentRatioCount > 0)
-            return 1 - totalRatioCount / (consistentRatioCount + 1) * 0.80;
+            return Math.max(1 - totalRatioCount / (consistentRatioCount + 1) * 0.80, 0);
 
         if (recentRatios.length <= 1)
             return 1;
@@ -130,6 +130,6 @@ export class ColourEvaluator {
             ...recentRatios.map(r => Math.abs(r - (sum(recentRatios) / recentRatios.length)))
         );
 
-        return 0.7 + 0.3 * smootherstep(maxRatioDeviation, 0, 1)
+        return 0.7 + 0.3 * smootherstep(maxRatioDeviation, 0, 1);
     }
 }

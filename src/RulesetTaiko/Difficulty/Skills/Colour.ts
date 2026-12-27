@@ -24,6 +24,7 @@ import type {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHi
 import {StrainDecaySkill} from "../../../Ruleset/Difficulty/Skills/StrainDecaySkill";
 import type {Mod} from "../../../Ruleset/Mods/Mod";
 import {ColourEvaluator} from "../Evaluators/ColourEvaluator";
+import {GeometricSeries} from "../../../Ruleset/Difficulty/Aggregation.ts";
 
 /** Strain-decay skill measuring osu!taiko color-switching and pattern complexity via {@link ColourEvaluator}. */
 export class Colour extends StrainDecaySkill {
@@ -37,6 +38,10 @@ export class Colour extends StrainDecaySkill {
      */
     constructor(mods: Mod[]) {
         super(mods);
+    }
+
+    public override get difficultyValue(): number {
+        return GeometricSeries.reduce(this.getCurrentStrainPeaks())
     }
 
     protected override strainValueOf(current: DifficultyHitObject): number {

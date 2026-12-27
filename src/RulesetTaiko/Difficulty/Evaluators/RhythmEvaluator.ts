@@ -21,7 +21,7 @@
 // SOFTWARE.
 
 import type {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHitObject";
-import {bellCurve, logistic, pow, reverseLerp} from "../../../Utils/DiffUtils";
+import {gaussianCurve, logistic, pow, reverseLerp} from "../../../Utils/DiffUtils";
 import {isNormalNumber} from "../../../Utils/MathUtils";
 import {Hit} from "../../Objects/Hit";
 import type {SameRhythmHitObjectGrouping} from "../Preprocessing/Rhythm/Data";
@@ -170,8 +170,8 @@ export class RhythmEvaluator {
             difficulty += RhythmEvaluator.termPenalty(ratio, i, 4, 1);
 
         difficulty += terms / (1 + ratio);
-        difficulty += bellCurve(ratio, 1, 0.5);
-        difficulty -= bellCurve(ratio, 1, 0.3);
+        difficulty += gaussianCurve(ratio, 1, 0.21);
+        difficulty -= gaussianCurve(ratio, 1, 0.13);
         difficulty = Math.max(difficulty, 0);
         difficulty /= Math.sqrt(8);
 

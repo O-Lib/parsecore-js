@@ -27,6 +27,7 @@ import {logistic} from "../../../Utils/DiffUtils";
 import {Hit} from "../../Objects/Hit";
 import {ReadingEvaluator} from "../Evaluators/ReadingEvaluator";
 import type {TaikoDifficultyHitObject} from "../Preprocessing/TaikoDifficultyHitObject";
+import {GeometricSeries} from "../../../Ruleset/Difficulty/Aggregation.ts";
 
 /** Strain-decay skill measuring osu!taiko high-scroll-speed reading difficulty via {@link ReadingEvaluator}. */
 export class Reading extends StrainDecaySkill {
@@ -42,6 +43,10 @@ export class Reading extends StrainDecaySkill {
      */
     constructor(mods: Mod[]) {
         super(mods);
+    }
+
+    public override get difficultyValue(): number {
+        return GeometricSeries.reduce(this.getCurrentStrainPeaks())
     }
 
     /**

@@ -26,6 +26,7 @@ import type {Mod} from "../../../Ruleset/Mods/Mod";
 import {logistic} from "../../../Utils/DiffUtils";
 import {RhythmEvaluator} from "../Evaluators/RhythmEvaluator";
 import {StaminaEvaluator} from "../Evaluators/StaminaEvaluator";
+import {GeometricSeries} from "../../../Ruleset/Difficulty/Aggregation.ts";
 
 /** Strain-decay skill measuring osu!taiko rhythm complexity weighted by tapping speed demand. */
 export class Rhythm extends StrainDecaySkill {
@@ -39,6 +40,10 @@ export class Rhythm extends StrainDecaySkill {
      */
     constructor(mods: Mod[]) {
         super(mods);
+    }
+
+    public override get difficultyValue(): number {
+        return GeometricSeries.reduce(this.getCurrentStrainPeaks())
     }
 
     /**
