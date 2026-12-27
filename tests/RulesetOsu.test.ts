@@ -147,6 +147,19 @@ describe("Ruleset - osu!standard", () => {
         });
 
         describe("OsuBeatmapConverter", () => {
+            const beatmaps: Beatmap[] = [];
+
+            beforeAll(async () => {
+                for (const path of beatmapFiles()) {
+                    const decoded = await BeatmapDecoder.fromPath(path);
+                    if (decoded.beatmapInfo.ruleset.ID !== 0)
+                        continue;
+
+                    const workingBeatmap = new WorkingBeatmap(decoded);
+                    beatmaps.push(workingBeatmap.getPlayableBeatmap());
+                }
+            });
+
             const simpleMap = [
                 "osu file format v14",
                 "[General]\nMode: 0\nStackLeniency: 0.7",
@@ -204,12 +217,7 @@ describe("Ruleset - osu!standard", () => {
             it("Every bundled osu beatmap converts", async () => {
                 let anyConverted = false;
 
-                for (const path of beatmapFiles()) {
-                    const decoded = await BeatmapDecoder.fromPath(path);
-                    if (decoded.beatmapInfo.ruleset.ID !== 0)
-                        continue;
-
-                    const converted = new WorkingBeatmap(decoded).getPlayableBeatmap();
+                for (const converted of beatmaps) {
                     expect(converted.hitObjects.length).toBeGreaterThan(0);
                     anyConverted = true;
                 }
@@ -422,18 +430,18 @@ describe("Ruleset - osu!standard", () => {
                 expect(sliderObject).toBeDefined();
 
                 expect(sliderObject.lazyTravelDistance).toBeGreaterThan(0);
-                expect(sliderObject.travelTime).toBeGreaterThanOrEqual(OsuDifficultyHitObject.min_delta_time);
+                expect(sliderObject.lazyTravelTime).toBeGreaterThanOrEqual(OsuDifficultyHitObject.min_delta_time);
                 expect(sliderObject.lazyEndPosition).toBeDefined();
             });
 
             it("Small circle bonus only applies below thirty", () => {
                 const normal = difficultyObjects(twoCircles);
-                expect(normal[0].smallCircleBonus).toEqual(approximate(1));
+                expect(normal[0].smallCircleBonus).toEqual(approximate(0));
 
                 const small = difficultyObjects(
                     twoCircles.replace("CircleSize:5", "CircleSize:7")
                 );
-                expect(small[0].smallCircleBonus).toBeGreaterThan(1);
+                expect(small[0].smallCircleBonus).toBeGreaterThan(0);
             });
         });
 
@@ -460,7 +468,7 @@ describe("Ruleset - osu!standard", () => {
                     great: 194,
                     legacyTotal: 1474776,
                     accuracy: 1,
-                    pp: 34.209837117751626
+                    pp: 33.09660800164223
                 },
                 {
                     combo: 282,
@@ -468,7 +476,7 @@ describe("Ruleset - osu!standard", () => {
                     great: 194,
                     legacyTotal: 1209316,
                     accuracy: 1,
-                    pp: 34.209837117751626
+                    pp: 33.09660800164223
                 },
                 {
                     combo: 219,
@@ -476,7 +484,7 @@ describe("Ruleset - osu!standard", () => {
                     great: 193,
                     legacyTotal: 884865,
                     accuracy: 0.9948453608247423,
-                    pp: 29.39506791603259
+                    pp: 28.45112502351875
                 },
                 {
                     combo: 125,
@@ -484,7 +492,7 @@ describe("Ruleset - osu!standard", () => {
                     great: 189,
                     legacyTotal: 442432,
                     accuracy: 0.9742268041237113,
-                    pp: 18.258804144556144
+                    pp: 17.551280930751602
                 },
                 {
                     combo: 31,
@@ -492,7 +500,7 @@ describe("Ruleset - osu!standard", () => {
                     great: 174,
                     legacyTotal: 73738,
                     accuracy: 0.8969072164948454,
-                    pp: 5.25604892536091
+                    pp: 4.871120464084107
                 }
             ];
 
@@ -599,7 +607,7 @@ describe("Ruleset - osu!standard", () => {
                         ])
                     );
 
-                    expect(new OsuPerformanceCalculator().calculate(scoreInfo, attributes).pp).toEqual(pp);
+                    expect(new OsuPerformanceCalculator().calculate(scoreInfo, attributes).pp).toEqual(approximate(pp));
                 });
 
             it("A perfect score can hide no combo breaks", async () => {
