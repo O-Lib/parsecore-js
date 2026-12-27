@@ -40,39 +40,40 @@ export class ReadingEvaluator {
      * @param hidden - Whether Hidden object fade-out (excluding approach-circle-only Hidden) is active.
      */
     public static evaluateDifficultyOf(current: DifficultyHitObject, hidden: boolean): number {
-        if (current.baseObject instanceof Spinner || current.index === 0)
+        if (current.baseObject instanceof Spinner)
             return 0;
 
         const currentObject = current as OsuDifficultyHitObject;
         const nextObject = current.next() as OsuDifficultyHitObject;
-        const velocity = Math.max(1, currentObject.lazyJumpDistance / currentObject.adjustedDeltaTime);
+        const velocity = Math.max(1, currentObject.jumpDistance / currentObject.adjustedDeltaTime);
 
         const currVisibleObjectDensity = ReadingEvaluator.retrieveCurrentVisibleObjectDensity(currentObject);
         const pastObjectDifficultyInfluence = ReadingEvaluator.getPastObjectDifficultyInfluence(currentObject);
         const constantAngleNerfFactor = ReadingEvaluator.getConstantAngleNerfFactor(currentObject);
-        const noteDensityDifficulty = ReadingEvaluator.calculateDensityDifficulty(
+
+        let noteDensityDifficulty = ReadingEvaluator.calculateDensityDifficulty(
             velocity, constantAngleNerfFactor, pastObjectDifficultyInfluence, currVisibleObjectDensity, nextObject
         );
-        const hiddenDifficulty = hidden
+        noteDensityDifficulty *= ReadingEvaluator.highBpmBonus(currentObject.adjustedDeltaTime);
+
+        let hiddenDifficulty = hidden
             ? ReadingEvaluator.calculateHiddenDifficulty(
                 currentObject, pastObjectDifficultyInfluence, currVisibleObjectDensity, velocity, constantAngleNerfFactor
             )
             : 0;
+        hiddenDifficulty *= ReadingEvaluator.highBpmBonus(currentObject.adjustedDeltaTime);
 
         const preemptDifficulty = ReadingEvaluator.calculatePreemptDifficulty(
-            velocity, constantAngleNerfFactor, currentObject.preempt
+            currentObject, constantAngleNerfFactor
         );
 
-        let readingDifficulty = norm(1.5, preemptDifficulty, hiddenDifficulty, noteDensityDifficulty);
-        readingDifficulty *= ReadingEvaluator.highBpmBonus(currentObject.adjustedDeltaTime);
-
-        return readingDifficulty;
+        return norm(1.5, preemptDifficulty, hiddenDifficulty, noteDensityDifficulty);
     }
 
     /** Sums opacity- and time-decay-weighted future objects within the reading window that are already visible at `current.startTime`. */
     private static retrieveCurrentVisibleObjectDensity(current: OsuDifficultyHitObject): number {
         let visibleObjectCount = 0;
-        let hitObject = current.next() as OsuDifficultyHitObject | undefined;
+        let hitObject = current.next() as OsuDifficultyHitObject;
 
         while (hitObject !== undefined) {
             if (
@@ -237,33 +238,39 @@ export class ReadingEvaluator {
         const densityFactor = pow(currentVisibleObjectDensity + pastObjectDifficultyInfluence, 3.3) * 3;
 
         let hiddenDifficulty = (preemptFactor + densityFactor) * constantAngleNerfFactor * velocity * 0.01;
-        hiddenDifficulty = pow(hiddenDifficulty, 0.4) * hidden_multiplier;
 
         const previousObject = current.previous() as OsuDifficultyHitObject;
 
         if (
             current.lazyJumpDistance === 0
+            && previousObject !== undefined
             && current.opacityAt(previousObject.baseObject.startTime, true) === 0
             && previousObject.startTime > current.startTime - current.preempt
         )
-            hiddenDifficulty += hidden_multiplier * 2500 / pow(current.adjustedDeltaTime, 1.5);
+            hiddenDifficulty += 1000000 / pow(current.adjustedDeltaTime, 2);
 
-        return hiddenDifficulty;
+        return pow(hiddenDifficulty, 0.4) * hidden_multiplier;
     }
 
     /** Computes high-AR reaction difficulty for objects with clock-rate-adjusted preempt shorter than `500` ms. */
     private static calculatePreemptDifficulty(
-        velocity: number, constantAngleNerfFactor: number, preempt: number
+        current: OsuDifficultyHitObject, constantAngleNerfFactor: number
     ): number {
-        const preempt_balancing_factor = 140000;
+        const preempt_multiplier = 227;
         const preempt_starting_point = 500;
 
-        let preemptDifficulty = pow(
-            (preempt_starting_point - preempt + Math.abs(preempt - preempt_starting_point)) / 2, 2.5
-        ) / preempt_balancing_factor;
+        const preemptDifficulty = pow(
+            Math.max(preempt_starting_point - current.preempt, 0) / 1000, 2.5
+        ) * preempt_multiplier;
 
-        preemptDifficulty *= constantAngleNerfFactor * velocity;
-        return preemptDifficulty;
+        const velocityFactor = (current.jumpDistance / current.adjustedDeltaTime)
+            * ReadingEvaluator.highBpmBonus(current.adjustedDeltaTime) * 10;
+
+        const excess = preemptDifficulty - velocityFactor;
+        const baseDifficulty = excess > 0 ? velocityFactor + Math.log(1 + excess) : preemptDifficulty;
+        const difficulty = 25 * baseDifficulty + 0.06 * velocityFactor * preemptDifficulty;
+
+        return difficulty * constantAngleNerfFactor;
     }
 
     /** Scales reading difficulty upward for very short inter-note intervals (`ms`). */

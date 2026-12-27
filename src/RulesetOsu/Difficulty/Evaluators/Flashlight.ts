@@ -22,7 +22,8 @@
 
 import type {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHitObject";
 import type {Mod} from "../../../Ruleset/Mods/Mod";
-import {pow} from "../../../Utils/DiffUtils";
+import {logistic, pow, reverseLerp} from "../../../Utils/DiffUtils";
+import {degreesToRadians} from "../../../Utils/MathUtils.ts";
 import {OsuModHidden} from "../../Mods/OsuModHidden";
 import {Slider} from "../../Objects/Slider";
 import {Spinner} from "../../Objects/Spinner";
@@ -31,6 +32,8 @@ import type {OsuDifficultyHitObject} from "../OsuDifficultyHitObject";
 /** Evaluates per-object Flashlight memorization and sight-reading difficulty across a sliding window of preceding objects. */
 // biome-ignore lint/complexity/noStaticOnlyClass: Organization
 export class FlashlightEvaluator {
+    private static readonly flashlight_radius = 75;
+
     /**
      * Computes raw Flashlight difficulty for `current` by accumulating distance-per-time strain over up to
      * ten preceding objects weighted by stack leniency and opacity, then applying small-distance attenuation,
@@ -44,17 +47,14 @@ export class FlashlightEvaluator {
             return 0;
 
         const max_opacity_bonus = 0.4;
-        const hidden_bonus = 0.2;
-        const min_velocity = 0.5;
-        const slider_multiplier = 1.3;
-        const min_angle_multiplier = 0.2;
+        const hidden_bonus = 1.2;
 
         const osuCurrent = current as OsuDifficultyHitObject;
         const osuHitObject = osuCurrent.baseObject;
         const osuStackedPosition = osuHitObject.stackedPosition;
         const scalingFactor = 52 / osuHitObject.radius;
         const hasHidden = mods.some(m => m instanceof OsuModHidden);
-        const hidden = mods.some(m => m instanceof OsuModHidden && !m.onlyFadeApproachCircles);
+        const hidden = mods.some(m => m instanceof OsuModHidden && m.ranked);
 
         let smallDistNerf = 1;
         let cumulativeStrainTime = 0;
@@ -67,51 +67,64 @@ export class FlashlightEvaluator {
             const currentHitObject = currentObject.baseObject;
             cumulativeStrainTime += lastObject.adjustedDeltaTime;
 
-            if (!(currentHitObject instanceof Spinner)) {
-                const jumpDistance = osuStackedPosition
-                    .subtract(currentHitObject.stackedEndPosition)
-                    .length;
+            const jumpDistance = osuStackedPosition
+                .subtract(currentHitObject.stackedEndPosition)
+                .length;
 
-                if (i === 0)
-                    smallDistNerf = Math.min(1, jumpDistance / 75.0);
+            if (i === 0)
+                smallDistNerf = Math.min(1, jumpDistance / FlashlightEvaluator.flashlight_radius);
 
-                const stackNerf = Math.min(1, currentObject.lazyJumpDistance / scalingFactor / 25);
+            const stackNerf = Math.min(1, currentObject.lazyJumpDistance / scalingFactor / 25);
 
-                const opacityBonus = 1 + max_opacity_bonus *
-                    (1 - osuCurrent.opacityAt(currentHitObject.startTime, hidden));
+            const opacityBonus = 1 + max_opacity_bonus *
+                (1 - osuCurrent.opacityAt(currentHitObject.startTime, hidden));
 
-                flashlightDifficulty += stackNerf * opacityBonus * scalingFactor * jumpDistance / cumulativeStrainTime;
+            flashlightDifficulty += stackNerf * opacityBonus * scalingFactor * jumpDistance / cumulativeStrainTime;
 
-                if (currentObject.angle !== undefined && osuCurrent.angle !== undefined) {
-                    if (Math.abs(currentObject.angle - osuCurrent.angle) < 0.02)
-                        angleRepeatCount += Math.max(1 - 0.1 * i, 0);
-                }
+            if (currentObject.angle !== undefined && osuCurrent.angle !== undefined) {
+                const angleDifference = Math.abs(currentObject.angle - osuCurrent.angle);
+                angleRepeatCount += reverseLerp(angleDifference, degreesToRadians(2), 0) *
+                    Math.max(1 - 0.1 * i, 0);
             }
 
             lastObject = currentObject;
         }
 
         flashlightDifficulty = pow(smallDistNerf * flashlightDifficulty, 2);
+        flashlightDifficulty *= FlashlightEvaluator.calculateRepeatedAngleNerf(angleRepeatCount);
 
         if (hasHidden)
-            flashlightDifficulty *= 1 + hidden_bonus;
+            flashlightDifficulty *= hidden_bonus;
 
-        flashlightDifficulty *= min_angle_multiplier + (1 - min_angle_multiplier) / (angleRepeatCount + 1);
+        if (osuCurrent.baseObject instanceof Slider)
+            flashlightDifficulty += FlashlightEvaluator.calculateSliderBonus(osuCurrent, scalingFactor);
 
-        let sliderBonus = 0;
-        if (osuHitObject instanceof Slider) {
-            const pixelTravelDistance = osuCurrent.lazyTravelDistance / scalingFactor;
-
-            sliderBonus = pow(
-                Math.max(0, pixelTravelDistance / osuCurrent.travelTime - min_velocity), 0.5
-            );
-            sliderBonus *= pixelTravelDistance;
-
-            if (osuHitObject.repeatCount > 0)
-                sliderBonus /= osuHitObject.repeatCount + 1;
-        }
-
-        flashlightDifficulty += sliderBonus * slider_multiplier;
         return flashlightDifficulty;
+    }
+
+    private static calculateRepeatedAngleNerf(angleRepeatCount: number): number {
+        const min_angle_multiplier = 0.2;
+
+        return min_angle_multiplier + (1 - min_angle_multiplier) / (angleRepeatCount + 1)
+    }
+
+    private static calculateSliderBonus(current: OsuDifficultyHitObject, scalingFactor: number): number {
+        const slider_multiplier = 2.5
+        const repeat_nerf = 0.1
+
+        const slider = current.baseObject as Slider
+        const pixelTravelDistance = current.lazyTravelDistance / scalingFactor / (slider.repeatCount + 1)
+        let sliderBonus = pow(current.lazyTravelDistance, 0.8) *
+            logistic(slider.velocity * current.clockRate, 1.2, 10)
+
+        sliderBonus *= Math.min(1, pixelTravelDistance / (FlashlightEvaluator.flashlight_radius + 75))
+
+        if (slider.path.distance > 0)
+            sliderBonus *= Math.min(1, 2 * pixelTravelDistance / slider.path.distance)
+
+        if (slider.repeatCount > 0)
+            sliderBonus /= repeat_nerf * slider.repeatCount + 1
+
+        return sliderBonus * slider_multiplier
     }
 }

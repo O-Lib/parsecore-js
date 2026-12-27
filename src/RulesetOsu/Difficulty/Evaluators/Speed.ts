@@ -39,41 +39,31 @@ import {OsuDifficultyHitObject} from "../OsuDifficultyHitObject";
 /** Evaluates raw tapping speed difficulty from inter-note strain time, high-BPM acceleration, and double-tap feasibility. */
 // biome-ignore lint/complexity/noStaticOnlyClass: Organization
 export class SpeedEvaluator {
-    /**
-     * Computes tapping speed difficulty for `current`, boosting speeds above 200 BPM (1/4 notes)
-     * and attenuating patterns susceptible to double-tapping. Returns `0` for spinners.
-     *
-     * @param current - Difficulty hit object to evaluate.
-     */
     public static evaluateDifficultyOf(current: DifficultyHitObject): number {
-        if (current.baseObject instanceof Spinner)
-            return 0;
-
-        const min_speed_bonus = 200;
-        const speed_balancing_factor = 40;
-
         const osuCurrObject = current as OsuDifficultyHitObject;
-        const osuNextObject = current.next() as OsuDifficultyHitObject | undefined;
-        const doubleTapFeasibility = 1 - osuCurrObject.calculateDoubleTapFeasibility(osuNextObject);
+        const osuPrevObject = current.previous() as OsuDifficultyHitObject;
 
-        let strainTime = osuCurrObject.adjustedDeltaTime;
-        strainTime /= clamp(strainTime / osuCurrObject.hitWindowGreat / 0.93, 0.92, 1);
+        let deltaTime = osuCurrObject.adjustedDeltaTime;
+        if (osuPrevObject !== undefined) {
+            const next_delta_influence_on_doubletaps = 0.65;
 
-        let speedBonus = 0;
-        if (millisecondsToBPM(strainTime) > min_speed_bonus)
-            speedBonus = 0.75 * pow(
-                (BPMToMilliseconds(min_speed_bonus) - strainTime) / speed_balancing_factor, 2
-            );
+            const doubleTapFeasibility = osuCurrObject.calculateDoubleTapFeasibility();
+            deltaTime += osuPrevObject.adjustedDeltaTime * doubleTapFeasibility * next_delta_influence_on_doubletaps;
+        }
 
-        let speedDifficulty = (1 + speedBonus) * 1000 / strainTime;
-        speedDifficulty *= SpeedEvaluator.highBpmBonus(osuCurrObject.adjustedDeltaTime);
-
-        return speedDifficulty * doubleTapFeasibility;
+        return SpeedEvaluator.calculateSpeedBonus(deltaTime);
     }
 
-    /** Scales speed difficulty upward for very short inter-note intervals (`ms`). */
-    private static highBpmBonus(ms: number): number {
-        return 1 / (1 - pow(0.3, ms / 1000));
+    private static calculateSpeedBonus(delta: number): number {
+        const min_speed_bonus = 200;
+        const speed_balacing_factor = 44;
+
+        let speedBonus = 0;
+
+        if (millisecondsToBPM(delta) > min_speed_bonus)
+            speedBonus = pow((BPMToMilliseconds(min_speed_bonus) - delta) / speed_balacing_factor, 2.1);
+
+        return (1 + speedBonus) * 1000 / delta;
     }
 }
 
@@ -93,7 +83,7 @@ export class RhythmEvaluator {
 
         const history_time_max = 5 * 1000;
         const history_objects_max = 32;
-        const rhythm_overall_multiplier = 0.95;
+        const rhythm_overall_multiplier = 1.5;
         const delta_min_value = 1e-7;
 
         let rhythmComplexitySum = 0;
@@ -141,9 +131,7 @@ export class RhythmEvaluator {
             const windowPenalty = clamp(
                 (deltaDifference - deltaDifferenceEpsilon) / deltaDifferenceEpsilon, 0, 1
             );
-            let effectiveDifficulty = RhythmEvaluator.getEffectiveDifficulty(deltaDifferenceRatio)
-                * windowPenalty
-                * differenceMultiplier;
+            let effectiveDifficulty = RhythmEvaluator.getEffectiveDifficulty(deltaDifferenceRatio);
 
             if (previousObject.baseObject instanceof Slider) {
                 const sliderLazyEndDelta = currentObject.minimumJumpTime;
@@ -161,6 +149,8 @@ export class RhythmEvaluator {
 
                 effectiveDifficulty = Math.min(sliderEffectiveDifficulty, effectiveDifficulty);
             }
+
+            effectiveDifficulty *= windowPenalty * differenceMultiplier;
 
             if (deltaDifference < deltaDifferenceEpsilon)
                 island.addDelta(toInt(currentDelta));
@@ -208,8 +198,6 @@ export class RhythmEvaluator {
                     if (!found && island.deltaCount > 0)
                         islands.push(island);
 
-                    effectiveDifficulty *= 1 - previousObject.calculateDoubleTapFeasibility(currentObject) * 0.75;
-
                     if (island.deltaCount > 1)
                         rhythmComplexitySum += Math.sqrt(effectiveDifficulty * startDifficulty) * currHistoricalDecay;
                     else
@@ -241,15 +229,39 @@ export class RhythmEvaluator {
         }
 
         rhythmComplexitySum *= reverseLerp(island.deltaCount, 22, 3);
+        rhythmComplexitySum *= 1 - (current as OsuDifficultyHitObject).calculateDoubleTapFeasibility();
+
         return Math.sqrt(4 + rhythmComplexitySum * rhythm_overall_multiplier) / 2;
     }
 
     /** Scores an inter-note interval ratio based on how far its fractional part lies from a clean integer multiple. */
     private static getEffectiveDifficulty(deltaDifferenceRatio: number): number {
-        const rhythm_ratio_difficulty_multiplier = 26.0;
+        const rhythm_ratio_difficulty_multiplier = 20;
 
         const deltaDifferenceFraction = deltaDifferenceRatio - Math.trunc(deltaDifferenceRatio);
         return 1 + rhythm_ratio_difficulty_multiplier * Math.min(0.5, smoothstepBellCurve(deltaDifferenceFraction));
+    }
+}
+
+// biome-ignore lint/complexity/noStaticOnlyClass: Organization
+export class StaminaEvaluator {
+    public static evaluateDifficultyOf(current: DifficultyHitObject): number {
+        if (current.baseObject instanceof Spinner)
+            return 0;
+
+        const osuCurrObject = current as OsuDifficultyHitObject;
+        const osuPrevObject = osuCurrObject.previous() as OsuDifficultyHitObject;
+
+        let deltaTime = osuCurrObject.adjustedDeltaTime;
+        if (osuPrevObject !== undefined) {
+            const next_delta_influence_on_doubletaps = 1;
+
+            const doubleTapFeasibility = osuCurrObject.calculateDoubleTapFeasibility();
+
+            deltaTime += osuPrevObject.adjustedDeltaTime * doubleTapFeasibility * next_delta_influence_on_doubletaps;
+        }
+
+        return 1000 / deltaTime;
     }
 }
 

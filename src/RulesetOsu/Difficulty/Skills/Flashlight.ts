@@ -72,7 +72,7 @@ export class Flashlight extends StrainSkill {
 
     /** Decays current Flashlight strain from the previous object's start time to the section boundary `time`. */
     protected override calculateInitialStrain(time: number, current: DifficultyHitObject): number {
-        return this.currentStrain * this.strainDecay(time - (current.previous()?.startTime ?? 0));
+        return this.currentStrain * this.strainDecay(time - current.previous()!.startTime);
     }
 
     /** Updates and returns Flashlight strain for `current`, or `0` when {@link OsuModFlashlight} is not active. */

@@ -65,10 +65,6 @@ export class OsuDifficultyHitObject extends DifficultyHitObject {
     public minimumJumpDistance: number = 0;
     /** Minimum clock-rate-adjusted jump time in milliseconds after subtracting {@link lastObject}'s lazy slider travel time, floored at {@link min_delta_time}. */
     public minimumJumpTime: number = 0;
-    /** Normalized slider cursor travel distance scaled for repeat count (`0` for non-sliders). */
-    public travelDistance: number = 0;
-    /** Clock-rate-adjusted lazy slider travel duration in milliseconds, floored at {@link min_delta_time} (`0` for non-sliders). */
-    public travelTime: number = 0;
     /** Final cursor position reached by minimal-movement tracking across a slider, or `undefined` for non-sliders. */
     public lazyEndPosition?: Vector2;
     /** Total normalized cursor movement required to track a slider within the assumed follow-circle radius. */
@@ -101,8 +97,8 @@ export class OsuDifficultyHitObject extends DifficultyHitObject {
             ? Math.max(this.startTime - last.endTime, OsuDifficultyHitObject.min_delta_time)
             : this.adjustedDeltaTime;
 
-        this.computeSliderCursorPosition();
-        this.setDistances(clockRate);
+        this.computeSliderCursorPosition(clockRate);
+        this.setDistances();
     }
 
     /** Clock-rate-adjusted approach preempt duration, in milliseconds. */
@@ -112,7 +108,7 @@ export class OsuDifficultyHitObject extends DifficultyHitObject {
 
     /** Difficulty multiplier (`>= 1`) rewarding precision when {@link baseObject}'s radius is below `30` osu!pixels. */
     public get smallCircleBonus(): number {
-        return Math.max(1, 1 + (30 - this.baseObject.radius) / 70);
+        return Math.max(0, (30 - this.baseObject.radius) / 70);
     }
 
     /** Effective rate-adjusted overall difficulty inferred from {@link hitWindowGreat}. */
@@ -149,48 +145,30 @@ export class OsuDifficultyHitObject extends DifficultyHitObject {
         return clamp((time - fadeInStartTime) / fadeInDuration, 0, 1);
     }
 
-    /**
-     * Estimates how easily this note and `nextObject` can be double-tapped in `[0, 1]`
-     * based on interval asymmetry, proximity relative to {@link hitWindowGreat}, and {@link lazyJumpDistance}.
-     *
-     * @param nextObject - Immediately following difficulty hit object, if any.
-     */
-    public calculateDoubleTapFeasibility(nextObject?: OsuDifficultyHitObject): number {
-        if (nextObject === undefined)
+    public calculateDoubleTapFeasibility(): number {
+        const previousObject = this.previous();
+        if (previousObject === undefined)
             return 0;
 
         const currentDeltaTime = Math.max(1, this.deltaTime);
-        const nextDeltaTime = Math.max(1, nextObject.deltaTime);
-        const deltaDifference = Math.abs(nextDeltaTime - currentDeltaTime);
-
-        const speedRatio = currentDeltaTime / Math.max(currentDeltaTime, deltaDifference);
-        const windowRatio = pow(Math.min(1, currentDeltaTime / this.hitWindowGreat), 5);
-
-        const distanceFactor = pow(
-            reverseLerp(
-                this.lazyJumpDistance,
-                OsuDifficultyHitObject.normalised_diameter,
-                OsuDifficultyHitObject.normalised_radius
-            ),
-            2
+        const previousDeltaTime = Math.max(1, previousObject.deltaTime);
+        const windowRatio = pow(Math.min(1, currentDeltaTime / this.hitWindowGreat), 3);
+        const distanceFactor = reverseLerp(
+            this.lazyJumpDistance,
+            OsuDifficultyHitObject.normalised_diameter,
+            OsuDifficultyHitObject.normalised_radius
+        );
+        const deltaThreshold = Math.min(previousDeltaTime, this.hitWindowGreat);
+        const doubletapFeasibility = reverseLerp(
+            currentDeltaTime, deltaThreshold / 2 * distanceFactor, deltaThreshold
         );
 
-        return 1 - pow(speedRatio, distanceFactor * (1 - windowRatio));
+        return 1 - pow(doubletapFeasibility, distanceFactor * (1 - windowRatio));
     }
 
     /** Populates normalized jump, lazy jump, minimum jump, slider travel metrics, and turn angles relative to preceding objects. */
-    private setDistances(clockRate: number): void {
-        if (this.baseObject instanceof Slider) {
-            this.travelDistance = this.lazyTravelDistance * Math.max(
-                1, pow(this.baseObject.repeatCount, 0.3)
-            );
-            this.travelTime = Math.max(this.lazyTravelTime / clockRate, OsuDifficultyHitObject.min_delta_time);
-        }
-
+    private setDistances(): void {
         this.minimumJumpTime = this.adjustedDeltaTime;
-
-        if (this.baseObject instanceof Spinner || this.lastObject instanceof Spinner)
-            return;
 
         const scalingFactor = toF32(OsuDifficultyHitObject.normalised_radius / this.baseObject.radius);
         const lastDiffObject = this.previous() as OsuDifficultyHitObject | undefined;
@@ -210,7 +188,7 @@ export class OsuDifficultyHitObject extends DifficultyHitObject {
 
         if (this.lastObject instanceof Slider && lastDiffObject !== undefined) {
             const lastTravelTime = Math.max(
-                lastDiffObject.lazyTravelTime / clockRate,
+                lastDiffObject.lazyTravelTime,
                 OsuDifficultyHitObject.min_delta_time
             );
             this.minimumJumpTime = Math.max(
@@ -232,8 +210,8 @@ export class OsuDifficultyHitObject extends DifficultyHitObject {
             );
         }
 
-        if (lastLastDiffObject !== undefined && !(lastLastDiffObject.baseObject instanceof Spinner)) {
-            if (lastDiffObject!.baseObject instanceof Slider && lastDiffObject!.travelDistance > 0)
+        if (lastLastDiffObject !== undefined) {
+            if (lastDiffObject!.baseObject instanceof Slider && lastDiffObject!.lazyTravelDistance > 0)
                 lastCursorPosition = lastDiffObject!.baseObject.headCircle!.stackedPosition;
 
             const lastLastCursorPosition = this.getEndCursorPosition(lastLastDiffObject);
@@ -249,7 +227,7 @@ export class OsuDifficultyHitObject extends DifficultyHitObject {
     }
 
     /** Simulates minimal cursor movement along a slider's nested ticks, repeats, and tail to compute {@link lazyEndPosition}, {@link lazyTravelDistance}, and {@link lazyTravelTime}. */
-    private computeSliderCursorPosition(): void {
+    private computeSliderCursorPosition(clockRate: number): void {
         if (!(this.baseObject instanceof Slider))
             return;
 
@@ -277,14 +255,15 @@ export class OsuDifficultyHitObject extends DifficultyHitObject {
             nestedObjects.push(lastRealTick);
         }
 
-        this.lazyTravelTime = trackingEndTime - slider.startTime;
+        const travelTime = trackingEndTime - slider.startTime;
 
-        let endTimeMin = this.lazyTravelTime / slider.spanDuration;
+        let endTimeMin = travelTime / slider.spanDuration;
         if (endTimeMin % 2 >= 1)
             endTimeMin = 1 - endTimeMin % 1;
         else
             endTimeMin %= 1;
 
+        this.lazyTravelTime = Math.max(travelTime / clockRate, OsuDifficultyHitObject.min_delta_time);
         this.lazyEndPosition = slider.stackedPosition.add(slider.path.positionAt(endTimeMin));
 
         let currentCursorPosition = slider.stackedPosition;
@@ -340,7 +319,7 @@ export class OsuDifficultyHitObject extends DifficultyHitObject {
     ): number {
         const lastCursorPosition = this.getEndCursorPosition(lastDifficultyObject);
 
-        if (lastDifficultyObject.baseObject instanceof Slider && lastDifficultyObject.travelDistance > 0) {
+        if (lastDifficultyObject.baseObject instanceof Slider && lastDifficultyObject.lazyTravelDistance > 0) {
             const secondLastNestedObject = lastDifficultyObject.baseObject.nestedHitObjects.at(-2) as OsuHitObject;
             lastLastCursorPosition = secondLastNestedObject.stackedPosition;
         }

@@ -20,13 +20,13 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+import {HarmonicSeries} from "../../../Ruleset/Difficulty/Aggregation.ts";
 import type {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHitObject";
-import {HarmonicSkill} from "../../../Ruleset/Difficulty/Skills/HarmonicSkill";
+import {Skill} from "../../../Ruleset/Difficulty/Skills/Skill.ts";
 import type {Mod} from "../../../Ruleset/Mods/Mod";
 import {sum} from "../../../Utils/Array";
 import {logistic, pow} from "../../../Utils/DiffUtils";
-import {Interpolation} from "../../../Utils/Interpolation";
-import {clamp} from "../../../Utils/MathUtils";
+import {clamp, lerp} from "../../../Utils/MathUtils";
 import {OsuModAutopilot} from "../../Mods/OsuModAutopilot";
 import {OsuModHidden} from "../../Mods/OsuModHidden";
 import {OsuModMagnetised} from "../../Mods/OsuModMagnetised";
@@ -36,11 +36,11 @@ import {ReadingEvaluator} from "../Evaluators/Reading";
 import type {OsuDifficultyHitObject} from "../OsuDifficultyHitObject";
 
 /** Harmonic skill evaluating osu!standard visual reading difficulty, incorporating note density, approach preempt, and Hidden visibility. */
-export class Reading extends HarmonicSkill {
+export class Reading extends Skill {
     private readonly hasHiddenMod: boolean;
     private currentStrain: number = 0;
-    private reducedNoteCount: number = 0;
-    private reducedDuration?: number;
+    private harmonicWeightSum: number = 0;
+    private firstObjectStartTime?: number;
 
     /**
      * Initializes a reading skill and detects whether full-object {@link OsuModHidden} fade-out is active.
@@ -54,20 +54,32 @@ export class Reading extends HarmonicSkill {
             .some(h => !h.onlyFadeApproachCircles);
     }
 
+    public override get difficultyValue(): number {
+        const harmonic_scale = 4;
+
+        if (this.objectDifficulties.length === 0)
+            return 0;
+
+        const {difficulty, weightSum} = HarmonicSeries.reduce(this.objectDifficulties, harmonic_scale);
+        this.harmonicWeightSum = weightSum;
+
+        return difficulty;
+    }
+
     /**
      * Estimates the number of difficult reading notes using a steeper logistic threshold (`midpoint = 1.15`, `steepness = 5`)
      * relative to the mean top-weighted note difficulty.
      *
      * @param difficultyValue - Aggregate reading difficulty value returned by {@link difficultyValue}.
      */
-    public override countTopWeightedObjectDifficulties(difficultyValue: number): number {
+    public countTopWeightedObjectDifficulties(difficultyValue: number): number {
         if (this.objectDifficulties.length === 0)
             return 0;
 
-        if (this.objectWeightSum === 0)
+        if (this.harmonicWeightSum === 0)
             return 0;
 
-        const consistentTopNote = difficultyValue / this.objectWeightSum;
+        const consistentTopNote = difficultyValue / this.harmonicWeightSum;
 
         if (consistentTopNote === 0)
             return 0;
@@ -78,36 +90,31 @@ export class Reading extends HarmonicSkill {
     }
 
     /** Decays and updates reading strain for `current` and tracks how many notes fall inside the initial 60-second ramp window. */
-    protected override objectDifficultyOf(current: DifficultyHitObject): number {
-        const skill_multiplier = 2.5;
-        const reduced_difficulty_duration = 60000;
+    protected override processInternal(current: DifficultyHitObject): number {
+        const skill_multiplier = 2.24;
+        const reduced_difficulty_duration = 40000;
+        const reduced_difficulty_base_line = 0.2;
 
         const decay = this.strainDecay(current.deltaTime);
 
-        this.currentStrain *= decay;
-        this.currentStrain += this.calculateAdjustedDifficulty(current) * (1 - decay) * skill_multiplier;
-        this.reducedDuration ??= current.startTime + reduced_difficulty_duration;
+        this.firstObjectStartTime ??= current.startTime;
+        let currentObjectStrain = this.calculateAdjustedDifficulty(current) * (1 - decay) * skill_multiplier;
 
-        if (current.startTime <= this.reducedDuration)
-            this.reducedNoteCount++;
-
-        return this.currentStrain;
-    }
-
-    /** Filters positive reading difficulties and logarithmically scales down the initial notes covered by the ramp window before harmonic aggregation. */
-    protected override getTransformedDifficulties(difficulties: number[]): number[] {
-        const reduced_difficulty_baseline = 0;
-
-        difficulties = difficulties.filter(v => v > 0);
-
-        for (let i = 0; i < Math.min(difficulties.length, this.reducedNoteCount); i++) {
+        if (current.startTime <= this.firstObjectStartTime + reduced_difficulty_duration) {
             const scale = Math.log10(
-                Interpolation.lerp(1, 10, clamp(i / this.reducedNoteCount, 0, 1))
-            );
-            difficulties[i] *= Interpolation.lerp(reduced_difficulty_baseline, 1, scale);
+                lerp(
+                    1,
+                    10,
+                    clamp((current.startTime - this.firstObjectStartTime) / reduced_difficulty_duration, 0, 1)
+                ));
+
+            currentObjectStrain *= lerp(reduced_difficulty_base_line, 1, scale);
         }
 
-        return difficulties;
+        this.currentStrain *= decay;
+        this.currentStrain += currentObjectStrain;
+
+        return this.currentStrain;
     }
 
     /** Computes the exponential reading strain decay factor (`0.8^(ms / 1000)`) over `ms` milliseconds. */

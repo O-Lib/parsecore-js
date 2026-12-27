@@ -20,6 +20,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+import {GeometricSeries} from "../../../Ruleset/Difficulty/Aggregation.ts";
 import type {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHitObject";
 import {StrainPeak, VariableLengthStrainSkill} from "../../../Ruleset/Difficulty/Skills/VariableLengthStrainSkill";
 import type {Mod} from "../../../Ruleset/Mods/Mod";
@@ -32,7 +33,8 @@ import {OsuModMagnetised} from "../../Mods/OsuModMagnetised";
 import {OsuModRelax} from "../../Mods/OsuModRelax";
 import {OsuModTouchDevice} from "../../Mods/OsuModTouchDevice";
 import {Slider} from "../../Objects/Slider";
-import {AgilityEvaluator, FlowAimEvaluator, SnapAimEvaluator} from "../Evaluators/Aim";
+import {Spinner} from "../../Objects/Spinner.ts";
+import {AgilityEvaluator, FlowAimEvaluator, SnapAimEvaluator, SpinnerEvaluator} from "../Evaluators/Aim";
 import type {OsuDifficultyHitObject} from "../OsuDifficultyHitObject";
 
 /** Variable-length strain skill evaluating osu!standard cursor aim difficulty across snap, agility, and flow components. */
@@ -78,7 +80,7 @@ export class Aim extends VariableLengthStrainSkill {
         if (this.sliderStrains.length === 0)
             return 0;
 
-        const consistentTopStrain = difficultyValue * (1 - this.decayWeight);
+        const consistentTopStrain = difficultyValue * Math.log(1 / this.decayWeight);
 
         if (consistentTopStrain === 0)
             return 0;
@@ -90,26 +92,12 @@ export class Aim extends VariableLengthStrainSkill {
 
     /** Computes total aim difficulty by integrating exponentially decaying weights over the reduced, descending strain peaks. */
     public override get difficultyValue(): number {
-        let difficulty = 0;
-        let time = 0;
-
-        const strains = this.getReducedStrainPeaks();
-
-        for (const strain of strains) {
-            const startTime = time;
-            const endTime = time + strain.sectionLength / this.maxSectionLength;
-            const weight = pow(this.decayWeight, startTime) - pow(this.decayWeight, endTime);
-
-            difficulty += strain.value * weight;
-            time = endTime;
-        }
-
-        return difficulty / (1 - this.decayWeight);
+        return GeometricSeries.reduceStrains(this.getReducedStrainPeaks());
     }
 
     /** Decays current aim strain from the previous object's start time to the new section boundary `time`. */
     protected override calculateInitialStrain(time: number, current: DifficultyHitObject): number {
-        return this.currentStrain * this.strainDecay(time - (current.previous()?.startTime ?? 0));
+        return this.currentStrain * this.strainDecay(time - current.previous()!.startTime);
     }
 
     /** Updates and returns aim strain for `current` (recording slider strains separately), or `0` when {@link OsuModAutopilot} is active. */
@@ -135,9 +123,13 @@ export class Aim extends VariableLengthStrainSkill {
 
     /** Evaluates snap, agility, and flow aim components for `current`, combines them, and applies Magnetised and overall-difficulty adjustments. */
     private calculateAdjustedDifficulty(current: DifficultyHitObject): number {
-        const skill_multiplier_snap = 70.9;
-        const skill_multiplier_agility = 2.35;
-        const skill_multiplier_flow = 242;
+        const skill_multiplier_snap = 83.5;
+        const skill_multiplier_agility = 39.9;
+        const skill_multiplier_flow = 261;
+        const skill_multiplier_spinner = 30;
+
+        if (current.baseObject instanceof Spinner)
+            return SpinnerEvaluator.evaluateDifficultyOf(current) * skill_multiplier_spinner;
 
         const snapDifficulty = SnapAimEvaluator.evaluateDifficultyOf(current, this.includeSliders) * skill_multiplier_snap;
         const agilityDifficulty = AgilityEvaluator.evaluateDifficultyOf(current) * skill_multiplier_agility;
@@ -159,15 +151,16 @@ export class Aim extends VariableLengthStrainSkill {
 
     /** Blends combined snap/agility difficulty with flow difficulty using {@link calculateSnapFlowProbability}, applying TouchDevice and Relax adjustments. */
     private calculateTotalValue(snapDifficulty: number, agilityDifficulty: number, flowDifficulty: number): number {
-        const skill_multiplier_total = 1.12;
-        const combined_snap_norm_exponent = 1.2;
+        const skill_multiplier_total = 1.18;
+        const combined_snap_norm_exponent = 1.5;
 
         let combinedSnapDifficulty = norm(combined_snap_norm_exponent, snapDifficulty, agilityDifficulty);
         const pSnap = this.calculateSnapFlowProbability(flowDifficulty / combinedSnapDifficulty);
         const pFlow = 1 - pSnap;
 
         if (this.mods.some(m => m instanceof OsuModTouchDevice)) {
-            snapDifficulty = pow(snapDifficulty, 0.89);
+            agilityDifficulty = pow(agilityDifficulty, 0.89);
+            snapDifficulty = pow(snapDifficulty, 0.93);
             combinedSnapDifficulty = norm(combined_snap_norm_exponent, snapDifficulty, agilityDifficulty);
         }
 
@@ -201,7 +194,7 @@ export class Aim extends VariableLengthStrainSkill {
 
         let time = 0;
         let skipCount = 0;
-        const strains = this.CurrentStrainPeaks.filter(p => p.value > 0);
+        const strains = this.getCurrentStrainPeaks().filter(p => p.value > 0);
 
         while (strains.length > skipCount && time < reduced_section_time) {
             const strain = strains[skipCount];
@@ -223,6 +216,6 @@ export class Aim extends VariableLengthStrainSkill {
             skipCount++;
         }
 
-        return strains.slice(skipCount).sort((a, b) => b.value - a.value);
+        return strains.slice(skipCount);
     }
 }

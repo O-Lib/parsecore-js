@@ -42,18 +42,19 @@ import {OsuModSpunOut} from "../Mods/OsuModSpunOut";
 
 /** Estimates total misses (including hidden slider breaks) on a classic osu!standard score from its legacy ScoreV1 total score and max combo. */
 export class OsuLegacyScoreMissCalculator {
+    private readonly mods: Mod[]
+
     /**
      * Initializes a legacy score miss estimator.
      *
      * @param scoreInfo - Classic score containing `legacyTotalScore`, `maxCombo`, `accuracy`, and hit statistics.
-     * @param mods - Active mods applied to the score.
      * @param attributes - Precomputed {@link OsuDifficultyAttributes} with legacy score baseline fields.
      */
     constructor(
         private readonly scoreInfo: ScoreInfo,
-        private readonly mods: Mod[],
         private readonly attributes: OsuDifficultyAttributes
     ) {
+        this.mods = scoreInfo.mods
     }
 
     /** Estimates the effective miss count by comparing leftover score beyond the max-combo segment against the expected remaining score, bounded by combo-based miss limits. */

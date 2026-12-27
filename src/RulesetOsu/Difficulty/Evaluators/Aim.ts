@@ -21,7 +21,9 @@
 // SOFTWARE.
 
 import type {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHitObject";
-import {millisecondsToBPM, pow, reverseLerp, smootherstep, smoothstep} from "../../../Utils/DiffUtils";
+import {calculateAngleAcuteness, calculateAngleWideness} from "../../../Utils/AngleUtils.ts";
+import {toF32} from "../../../Utils/ConvertNumber.ts";
+import {pow, reverseLerp, smootherstep, smoothstep} from "../../../Utils/DiffUtils";
 import {clamp, degreesToRadians} from "../../../Utils/MathUtils";
 import {Slider} from "../../Objects/Slider";
 import {Spinner} from "../../Objects/Spinner";
@@ -30,36 +32,60 @@ import {OsuDifficultyHitObject} from "../OsuDifficultyHitObject";
 /** Evaluates short-range cursor agility difficulty based on combined travel/jump distance, note spacing speed, small circles, and high BPM. */
 // biome-ignore lint/complexity/noStaticOnlyClass: Organization
 export class AgilityEvaluator {
-    /**
-     * Computes raw agility aim strain for `current`, capped at `1.2x` normalized diameter
-     * and scaled by small-circle precision and high-BPM bonuses. Returns `0` for spinners.
-     *
-     * @param current - Difficulty hit object to evaluate.
-     */
     public static evaluateDifficultyOf(current: DifficultyHitObject): number {
         if (current.baseObject instanceof Spinner)
             return 0;
 
-        const distance_cap = OsuDifficultyHitObject.normalised_diameter * 1.2;
+        const previous_delta_influence = 0.5;
+
         const osuCurrObject = current as OsuDifficultyHitObject;
-        const osuPrevObject = current.index > 0
-            ? current.previous() as OsuDifficultyHitObject
-            : undefined;
+        const osuPrevObject = current.previous() as OsuDifficultyHitObject;
 
-        const travelDistance = osuPrevObject?.lazyTravelDistance ?? 0;
-        const distance = travelDistance + osuCurrObject.lazyJumpDistance;
-        const distanceScaled = Math.min(distance, distance_cap) / distance_cap;
+        const currentDelta = Math.max(osuCurrObject.adjustedDeltaTime, osuCurrObject.hitWindowGreat);
 
-        let agilityDifficulty = distanceScaled * 1000 / osuCurrObject.adjustedDeltaTime;
-        agilityDifficulty *= pow(osuCurrObject.smallCircleBonus, 1.5);
-        agilityDifficulty *= AgilityEvaluator.highBpmBonus(osuCurrObject.adjustedDeltaTime);
+        let previousDelta = 0;
+        if (osuPrevObject !== undefined)
+            previousDelta = osuPrevObject.adjustedDeltaTime * reverseLerp(
+                osuPrevObject.lazyJumpDistance, OsuDifficultyHitObject.normalised_radius, 0
+            );
+
+        const combinedDelta = currentDelta + previousDelta * previous_delta_influence;
+        const angleSwitchingBonus = AgilityEvaluator.calculateAngleSwitchingBonus(osuCurrObject, osuPrevObject);
+
+        let agilityDifficulty = (1 + angleSwitchingBonus) * 20000000 / pow(combinedDelta, 3.3);
+        agilityDifficulty += osuCurrObject.smallCircleBonus * 5;
 
         return agilityDifficulty;
     }
 
-    /** Scales agility difficulty upward for very short inter-note intervals (`ms`). */
-    private static highBpmBonus(ms: number): number {
-        return 1 / (1 - pow(0.2, ms / 1000));
+    private static calculateAngleSwitchingBonus(
+        current: OsuDifficultyHitObject, previous?: OsuDifficultyHitObject
+    ): number {
+        const angle_switching_bonus = 0.8;
+
+        if (current.angle === undefined || previous?.angle === undefined)
+            return 0;
+
+        const acutenessDifference = 1 - Math.min(
+            calculateAngleAcuteness(current.angle),
+            pow(calculateAngleAcuteness(previous.angle), 3)
+        );
+        const rhythmDifferencePenalty = pow(
+            Math.min(
+                current.adjustedDeltaTime, previous.adjustedDeltaTime) / Math.max(
+                current.adjustedDeltaTime, previous.adjustedDeltaTime
+            ),
+            3
+        );
+
+        return acutenessDifference *
+            rhythmDifferencePenalty *
+            reverseLerp(
+                previous.lazyJumpDistance,
+                OsuDifficultyHitObject.normalised_radius,
+                OsuDifficultyHitObject.normalised_diameter
+            ) *
+            angle_switching_bonus;
     }
 }
 
@@ -76,13 +102,12 @@ export class FlowAimEvaluator {
      */
     public static evaluateDifficultyOf(current: DifficultyHitObject, withSliderTravelDistance: boolean): number {
         const osuCurrObject = current as OsuDifficultyHitObject;
+        const osuNextObject = current.next() as OsuDifficultyHitObject;
         const osuLastObject = current.previous() as OsuDifficultyHitObject;
-
-        if (current.baseObject instanceof Spinner || current.index <= 1 || osuLastObject.baseObject instanceof Spinner)
-            return 0;
-
-        const velocity_change_multiplier = 0.52;
         const osuLastLastObject = current.previous(1) as OsuDifficultyHitObject;
+
+        if (current.baseObject instanceof Spinner || osuLastObject === undefined || osuLastLastObject === undefined)
+            return 0;
 
         const currentDistance = withSliderTravelDistance
             ? osuCurrObject.lazyJumpDistance
@@ -92,70 +117,166 @@ export class FlowAimEvaluator {
             ? osuLastObject.lazyJumpDistance
             : osuLastObject.jumpDistance;
 
-        let currentVelocity = currentDistance / osuCurrObject.adjustedDeltaTime;
-
-        if (osuLastObject.baseObject instanceof Slider && withSliderTravelDistance) {
-            const sliderDistance = osuLastObject.lazyTravelDistance + osuCurrObject.lazyJumpDistance;
-            currentVelocity = Math.max(currentVelocity, sliderDistance / osuCurrObject.adjustedDeltaTime);
-        }
+        const currentVelocity = FlowAimEvaluator.calculateVelocity(
+            osuCurrObject,
+            osuLastObject,
+            currentDistance,
+            withSliderTravelDistance
+        );
 
         const previousVelocity = previousDistance / osuLastObject.adjustedDeltaTime;
 
         let flowDifficulty = currentVelocity;
-        flowDifficulty *= Math.sqrt(osuCurrObject.smallCircleBonus);
-        flowDifficulty *= 1 + Math.min(
-            0.25,
-            pow(
-                (
-                    Math.max(osuCurrObject.adjustedDeltaTime, osuLastObject.adjustedDeltaTime) -
-                    Math.min(osuCurrObject.adjustedDeltaTime, osuLastObject.adjustedDeltaTime)
-                ) / 50,
-                4
-            )
+        flowDifficulty *= FlowAimEvaluator.calculateRhythmChangeBonus(osuCurrObject, osuLastObject);
+        flowDifficulty *= FlowAimEvaluator.calculateAngularVelocityBonus(osuCurrObject, osuLastObject);
+        flowDifficulty += FlowAimEvaluator.calculateAcuteAngleBonus(
+            osuCurrObject,
+            osuLastObject,
+            osuLastLastObject,
+            osuNextObject,
+            currentVelocity,
+            previousVelocity,
+            withSliderTravelDistance
+        );
+        flowDifficulty += FlowAimEvaluator.calculateVelocityChangeBonus(
+            osuCurrObject,
+            osuLastObject,
+            currentVelocity,
+            previousVelocity,
+            currentDistance,
+            FlowAimEvaluator.calculateOverlapWeight(osuCurrObject, osuLastObject, osuLastLastObject),
+            withSliderTravelDistance
         );
 
-        if (osuCurrObject.angle !== undefined && osuLastObject.angle !== undefined) {
-            const angleDifference = Math.abs(osuCurrObject.angle - osuLastObject.angle);
-            const angleDifferenceAdjusted = Math.sin(angleDifference / 2) * 180;
-            const angularVelocity = angleDifferenceAdjusted / (osuCurrObject.adjustedDeltaTime * 0.1);
-
-            flowDifficulty *= 0.8 + Math.sqrt(angularVelocity / 270);
-        }
-
-        let overlappedNotesWeight = 1;
-        if (current.index > 2) {
-            const o1 = FlowAimEvaluator.calculateOverlapFactor(osuCurrObject, osuLastObject);
-            const o2 = FlowAimEvaluator.calculateOverlapFactor(osuCurrObject, osuLastLastObject);
-            const o3 = FlowAimEvaluator.calculateOverlapFactor(osuLastObject, osuLastLastObject);
-
-            overlappedNotesWeight = 1 - o1 * o2 * o3;
-        }
-
-        if (osuCurrObject.angle !== undefined)
-            flowDifficulty += currentVelocity * SnapAimEvaluator.calcAngleAcuteness(osuCurrObject.angle) * overlappedNotesWeight;
-
-        if (Math.max(previousVelocity, currentVelocity) !== 0) {
-            if (withSliderTravelDistance)
-                currentVelocity = currentDistance / osuCurrObject.adjustedDeltaTime;
-
-            const distRatio = smoothstep(
-                Math.abs(previousVelocity - currentVelocity) / Math.max(previousVelocity, currentVelocity),
-                0,
-                1
-            );
-            const overlapVelocityBuff = Math.min(
-                OsuDifficultyHitObject.normalised_diameter * 1.25 / Math.min(osuCurrObject.adjustedDeltaTime, osuLastObject.adjustedDeltaTime),
-                Math.abs(previousVelocity - currentVelocity)
-            );
-
-            flowDifficulty += overlapVelocityBuff * distRatio * overlappedNotesWeight * velocity_change_multiplier;
-        }
-
         if (osuCurrObject.baseObject instanceof Slider && withSliderTravelDistance)
-            flowDifficulty += osuCurrObject.travelDistance / osuCurrObject.travelTime;
+            flowDifficulty += FlowAimEvaluator.calculateSliderBonus(osuCurrObject);
 
-        flowDifficulty = pow(flowDifficulty, 1.45);
+        flowDifficulty = pow(flowDifficulty, 1.32);
+        flowDifficulty += osuCurrObject.smallCircleBonus * 0.9;
+
         return flowDifficulty * smootherstep(currentDistance, 0, OsuDifficultyHitObject.normalised_radius);
+    }
+
+    private static calculateVelocity(
+        current: OsuDifficultyHitObject, previous: OsuDifficultyHitObject,
+        currentDistance: number, withSliderTravelDistance: boolean
+    ): number {
+        let currentVelocity = currentDistance / current.adjustedDeltaTime;
+
+        if (previous.baseObject instanceof Slider && withSliderTravelDistance) {
+            const sliderDistance = previous.lazyTravelDistance + current.lazyJumpDistance;
+            currentVelocity = Math.max(currentVelocity, sliderDistance / current.adjustedDeltaTime);
+        }
+
+        return currentVelocity;
+    }
+
+    private static calculateRhythmChangeBonus(
+        current: OsuDifficultyHitObject, previous: OsuDifficultyHitObject
+    ): number {
+        const maximum_rhythm_change_bonus = 0.1;
+
+        const bonus = pow(
+            (
+                Math.max(current.adjustedDeltaTime, previous.adjustedDeltaTime) -
+                Math.min(current.adjustedDeltaTime, previous.adjustedDeltaTime)
+            ) / 50,
+            4
+        );
+
+        return 1 + Math.min(maximum_rhythm_change_bonus, bonus);
+    }
+
+    private static calculateAngularVelocityBonus(
+        current: OsuDifficultyHitObject, previous: OsuDifficultyHitObject
+    ): number {
+        if (current.angle === undefined || previous.angle === undefined)
+            return 1;
+
+        const angleDifference = Math.abs(current.angle - previous.angle);
+        const angleDifferenceAdjusted = Math.sin(angleDifference / 2) * 180;
+        const angularVelocity = angleDifferenceAdjusted / (current.adjustedDeltaTime * 0.1);
+
+        return 0.8 + Math.sqrt(angularVelocity / 270);
+    }
+
+    private static calculateAcuteAngleBonus(
+        current: OsuDifficultyHitObject,
+        previous: OsuDifficultyHitObject,
+        lastLast: OsuDifficultyHitObject,
+        next: OsuDifficultyHitObject | undefined,
+        currentVelocity: number,
+        previousVelocity: number,
+        withSliderTravelDistance: boolean
+    ): number {
+        if (current.angle === undefined || next?.angle === undefined)
+            return 0;
+
+        const acute_angle_multiplier = 0.92;
+
+        const nextDistance = withSliderTravelDistance ? next.lazyJumpDistance : next.jumpDistance;
+        const nextVelocity = FlowAimEvaluator.calculateVelocity(
+            next, current, nextDistance, withSliderTravelDistance
+        );
+        const currentAcuteness = calculateAngleAcuteness(current.angle);
+        const nextAcuteness = calculateAngleAcuteness(next.angle);
+
+        let acuteness: number = nextAcuteness;
+        let overlapWeight: number = FlowAimEvaluator.calculateOverlapWeight(next, current, previous);
+        let velocity: number = Math.min(nextVelocity, currentVelocity);
+
+        if (currentAcuteness < nextAcuteness) {
+            acuteness = currentAcuteness;
+            overlapWeight = FlowAimEvaluator.calculateOverlapWeight(current, previous, lastLast);
+            velocity = Math.min(previousVelocity, currentVelocity);
+        }
+
+        return velocity * acuteness * overlapWeight * acute_angle_multiplier;
+    }
+
+    private static calculateVelocityChangeBonus(
+        current: OsuDifficultyHitObject,
+        previous: OsuDifficultyHitObject,
+        currentVelocity: number,
+        previousVelocity: number,
+        currentDistance: number,
+        overlappedNotesWeight: number,
+        withSliderTravelDistance: boolean
+    ): number {
+        if (Math.max(previousVelocity, currentVelocity) === 0)
+            return 0;
+
+        const velocity_change_multiplier = 2.1;
+        const velocity_distance_cap = OsuDifficultyHitObject.normalised_diameter * 1.1;
+
+        if (withSliderTravelDistance)
+            currentVelocity = currentDistance / current.adjustedDeltaTime;
+
+        currentVelocity = Math.min(currentVelocity, velocity_distance_cap / current.adjustedDeltaTime);
+        previousVelocity = Math.min(previousVelocity, velocity_distance_cap / previous.adjustedDeltaTime);
+
+        const distRatio = smoothstep(
+            Math.abs(previousVelocity - currentVelocity) / Math.max(previousVelocity, currentVelocity), 0, 1
+        );
+
+        let velocityChangeBonus = Math.abs(previousVelocity - currentVelocity) * distRatio;
+        velocityChangeBonus *= pow(
+            Math.min(current.adjustedDeltaTime, previous.adjustedDeltaTime) /
+            Math.max(current.adjustedDeltaTime, previous.adjustedDeltaTime),
+            3
+        );
+
+        return velocityChangeBonus * overlappedNotesWeight * velocity_change_multiplier;
+    }
+
+    private static calculateOverlapWeight(
+        current: OsuDifficultyHitObject, previous: OsuDifficultyHitObject, lastLast: OsuDifficultyHitObject
+    ): number {
+        const o1 = FlowAimEvaluator.calculateOverlapFactor(current, previous);
+        const o2 = FlowAimEvaluator.calculateOverlapFactor(current, lastLast);
+        const o3 = FlowAimEvaluator.calculateOverlapFactor(previous, lastLast);
+
+        return 1 - pow((o1 + o2 + o3) / 3, 2);
     }
 
     /** Computes a `[0, 1]` overlap factor between two objects based on how closely their stacked positions fall within one circle radius. */
@@ -166,6 +287,18 @@ export class FlowAimEvaluator {
         const distance = firstBase.stackedPosition.distance(secondBase.stackedPosition);
 
         return clamp(1 - pow(Math.max(distance - objectRadius, 0) / objectRadius, 2), 0, 1);
+    }
+
+    private static calculateSliderBonus(current: OsuDifficultyHitObject): number {
+        const sliderMultiplier = 1;
+
+        const slider = current.baseObject as Slider;
+        const adjustedTravelDistance = current.lazyTravelDistance * Math.max(
+            1, pow(slider.repeatCount, 0.3)
+        );
+        const sliderBonus = adjustedTravelDistance / current.lazyTravelTime;
+
+        return sliderBonus * sliderMultiplier;
     }
 }
 
@@ -184,29 +317,16 @@ export class SnapAimEvaluator {
         const osuCurrObject = current as OsuDifficultyHitObject;
         const osuLastObject = current.previous() as OsuDifficultyHitObject;
 
-        if (current.baseObject instanceof Spinner || current.index <= 1 || osuLastObject.baseObject instanceof Spinner)
+        if (current.baseObject instanceof Spinner || osuLastObject === undefined)
             return 0;
 
-        const wide_angle_multiplier = 9.67;
-        const acute_angle_multiplier = 2.41;
-        const slider_multiplier = 1.5;
-        const velocity_change_multiplier = 0.9;
-        const wiggle_multiplier = 1.02;
-        const radius = OsuDifficultyHitObject.normalised_radius;
-        const diameter = OsuDifficultyHitObject.normalised_diameter;
-
-        const osuLast2Object = current.previous(2) as OsuDifficultyHitObject;
         const currentDistance = withSliderTravelDistance
             ? osuCurrObject.lazyJumpDistance
             : osuCurrObject.jumpDistance;
 
-        let currentVelocity = currentDistance / osuCurrObject.adjustedDeltaTime;
-
-        if (osuLastObject.baseObject instanceof Slider && withSliderTravelDistance) {
-            const sliderDistance = osuLastObject.lazyTravelDistance + osuCurrObject.lazyJumpDistance;
-            currentVelocity = Math.max(currentVelocity, sliderDistance / osuCurrObject.adjustedDeltaTime);
-        }
-
+        const currentVelocity = SnapAimEvaluator.calculateCurrentVelocity(
+            osuCurrObject, osuLastObject, currentDistance, withSliderTravelDistance
+        );
         const previousDistance = withSliderTravelDistance
             ? osuLastObject.lazyJumpDistance
             : osuLastObject.jumpDistance;
@@ -215,127 +335,49 @@ export class SnapAimEvaluator {
 
         let snapDifficulty = currentVelocity;
         snapDifficulty *= SnapAimEvaluator.vectorAngleRepetition(osuCurrObject, osuLastObject);
-
-        if (osuCurrObject.angle !== undefined && osuLastObject.angle !== undefined) {
-            const currentAngle = osuCurrObject.angle;
-            const lastAngle = osuLastObject.angle;
-            const velocityInfluence = Math.min(currentVelocity, previousVelocity);
-            const minAdjustedDeltaTime = Math.min(
-                osuCurrObject.adjustedDeltaTime, osuLastObject.adjustedDeltaTime
-            );
-            const maxAdjustedDeltaTime = Math.max(
-                osuCurrObject.adjustedDeltaTime, osuLastObject.adjustedDeltaTime
-            );
-
-            let acuteAngleBonus = 0;
-            if (
-                maxAdjustedDeltaTime < 1.25 * minAdjustedDeltaTime
-            ) {
-                acuteAngleBonus = SnapAimEvaluator.calcAngleAcuteness(currentAngle);
-                acuteAngleBonus *= 0.08 + 0.92 *
-                    (1 - Math.min(acuteAngleBonus, pow(SnapAimEvaluator.calcAngleAcuteness(lastAngle), 3)));
-
-                acuteAngleBonus *= velocityInfluence *
-                    smootherstep(millisecondsToBPM(osuCurrObject.adjustedDeltaTime, 2), 300, 400) *
-                    smootherstep(currentDistance, 0, diameter * 2);
-            }
-
-            let wideAngleBonus = SnapAimEvaluator.calcAngleWideness(currentAngle);
-            wideAngleBonus *= 0.25 + 0.75 *
-                (1 - Math.min(wideAngleBonus, pow(SnapAimEvaluator.calcAngleWideness(lastAngle), 3)));
-
-            const wide_angle_time_scale = 1.45;
-
-            let wideAngleCurrentVelocity = currentDistance / pow(
-                osuCurrObject.adjustedDeltaTime, wide_angle_time_scale
-            );
-            const wideAnglePreviousVelocity = previousDistance / pow(
-                osuLastObject.adjustedDeltaTime, wide_angle_time_scale
-            );
-
-            if (osuLastObject.baseObject instanceof Slider && withSliderTravelDistance) {
-                const sliderDistance = osuLastObject.lazyTravelDistance + osuCurrObject.lazyJumpDistance;
-                wideAngleCurrentVelocity = Math.max(
-                    wideAngleCurrentVelocity,
-                    sliderDistance / pow(osuCurrObject.adjustedDeltaTime, wide_angle_time_scale)
-                );
-            }
-
-            wideAngleBonus *= Math.min(wideAngleCurrentVelocity, wideAnglePreviousVelocity);
-
-            if (osuLast2Object !== undefined) {
-                const lastBaseObject = osuLastObject.baseObject;
-                const last2BaseObject = osuLast2Object.baseObject;
-
-                const distance = last2BaseObject.stackedPosition.subtract(lastBaseObject.stackedPosition).length;
-                if (distance < 1)
-                    wideAngleBonus *= 1 - 0.55 * (1 - distance);
-            }
-
-            snapDifficulty += Math.max(acuteAngleBonus * acute_angle_multiplier, wideAngleBonus * wide_angle_multiplier);
-            const wiggleBonus = velocityInfluence *
-                smootherstep(currentDistance, radius, diameter) *
-                pow(reverseLerp(currentDistance, diameter * 3, diameter), 1.8) *
-                smootherstep(currentAngle, degreesToRadians(110), degreesToRadians(60)) *
-                smootherstep(previousDistance, radius, diameter) *
-                pow(reverseLerp(previousDistance, diameter * 3, diameter), 1.8) *
-                smootherstep(lastAngle, degreesToRadians(110), degreesToRadians(60));
-
-            snapDifficulty += wiggleBonus * wiggle_multiplier;
-        }
-
-        if (Math.max(previousVelocity, currentVelocity) !== 0) {
-            if (withSliderTravelDistance)
-                currentVelocity = currentDistance / osuCurrObject.adjustedDeltaTime;
-
-            const distRatio = smoothstep(
-                Math.abs(previousVelocity - currentVelocity) / Math.max(previousVelocity, currentVelocity),
-                0,
-                1
-            );
-            const overlapVelocityBuff = Math.min(
-                diameter * 1.25 / Math.min(osuCurrObject.adjustedDeltaTime, osuLastObject.adjustedDeltaTime),
-                Math.abs(previousVelocity - currentVelocity)
-            );
-            const minAdjustedDeltaTime = Math.min(
-                osuCurrObject.adjustedDeltaTime, osuLastObject.adjustedDeltaTime
-            );
-            const maxAdjustedDeltaTime = Math.max(
-                osuCurrObject.adjustedDeltaTime, osuLastObject.adjustedDeltaTime
-            );
-
-            let velocityChangeBonus = overlapVelocityBuff * distRatio;
-            velocityChangeBonus *= pow(minAdjustedDeltaTime / maxAdjustedDeltaTime, 2);
-            snapDifficulty += velocityChangeBonus * velocity_change_multiplier;
-        }
+        snapDifficulty += SnapAimEvaluator.calculateWideAngleBonus(
+            osuCurrObject, osuLastObject, currentDistance, previousDistance, withSliderTravelDistance
+        );
+        snapDifficulty += SnapAimEvaluator.calculateVelocityChangeBonus(
+            osuCurrObject, osuLastObject, currentDistance, currentVelocity, previousVelocity, withSliderTravelDistance
+        );
 
         if (osuCurrObject.baseObject instanceof Slider && withSliderTravelDistance) {
-            const sliderBonus = osuCurrObject.travelDistance / osuCurrObject.travelTime;
-            snapDifficulty += (sliderBonus < 1 ? sliderBonus : pow(sliderBonus, 0.75)) * slider_multiplier;
+            snapDifficulty += SnapAimEvaluator.calculateSliderBonus(osuCurrObject);
         }
 
-        snapDifficulty *= osuCurrObject.smallCircleBonus;
+        snapDifficulty += osuCurrObject.smallCircleBonus * 2.3;
         snapDifficulty *= SnapAimEvaluator.highBpmBonus(osuCurrObject.adjustedDeltaTime);
 
         return snapDifficulty;
     }
 
-    /**
-     * Maps a turn angle in radians to `[0, 1]` acuteness via smoothstep from `140°` (`0`) down to `40°` (`1`).
-     *
-     * @param angle - Turn angle in radians.
-     */
-    public static calcAngleAcuteness(angle: number): number {
-        return smoothstep(angle, degreesToRadians(140), degreesToRadians(40));
+    private static calculateCurrentVelocity(
+        current: OsuDifficultyHitObject, previous: OsuDifficultyHitObject,
+        currentDistance: number, withSliderTravelDistance: boolean
+    ): number {
+        let currentVelocity = currentDistance / current.adjustedDeltaTime;
+
+        if (previous.baseObject instanceof Slider && withSliderTravelDistance) {
+            const sliderDistance = previous.lazyTravelDistance + current.lazyJumpDistance;
+            currentVelocity = Math.max(currentVelocity, sliderDistance / current.adjustedDeltaTime);
+        }
+
+        return currentVelocity;
     }
 
     /** Computes a multiplicative attenuation factor for repetitive constant-angle jump patterns across up to six recent notes at matching rhythm. */
     private static vectorAngleRepetition(current: OsuDifficultyHitObject, previous: OsuDifficultyHitObject): number {
-        if (current.angle === undefined || previous.angle === undefined)
+        if (
+            current.angle === undefined
+            || previous.angle === undefined
+            || previous.baseObject instanceof Spinner
+            || previous.previous()?.baseObject instanceof Spinner
+        )
             return 1;
 
         const note_limit = 6;
-        const maximum_repetition_nerf = 0.15;
+        const maximum_repetition_nerf = 0.18;
         const maximum_vector_influence = 0.5;
 
         let constantAngleCount = 0;
@@ -343,7 +385,7 @@ export class SnapAimEvaluator {
         for (let index = 0; index < note_limit; index++) {
             const previousObject = current.previous(index) as OsuDifficultyHitObject;
 
-            if (previousObject === undefined)
+            if (previousObject === undefined || previousObject.baseObject instanceof Spinner)
                 break;
 
             const minAdjustedDeltaTime = Math.min(current.adjustedDeltaTime, previousObject.adjustedDeltaTime);
@@ -352,12 +394,13 @@ export class SnapAimEvaluator {
             if (maxAdjustedDeltaTime > 1.1 * minAdjustedDeltaTime)
                 break;
 
-            if (previousObject.normalisedVectorAngle !== undefined && current.normalisedVectorAngle !== undefined) {
-                const angleDifference = Math.abs(
-                    current.normalisedVectorAngle - previousObject.normalisedVectorAngle
-                );
-                constantAngleCount += Math.cos(8 * Math.min(degreesToRadians(11.25), angleDifference));
-            }
+            if (previousObject.normalisedVectorAngle === undefined || current.normalisedVectorAngle === undefined)
+                continue;
+
+            const angleDifference = Math.abs(
+                current.normalisedVectorAngle - previousObject.normalisedVectorAngle
+            );
+            constantAngleCount += Math.cos(8 * Math.min(degreesToRadians(11.25), angleDifference));
         }
 
         const vectorRepetition = pow(Math.min(0.5 / constantAngleCount, 1), 2);
@@ -370,19 +413,130 @@ export class SnapAimEvaluator {
             2 * Math.min(degreesToRadians(45), Math.abs(currentAngle - lastAngle) * stackFactor)
         );
         const baseNerf = 1 - maximum_repetition_nerf *
-            SnapAimEvaluator.calcAngleAcuteness(lastAngle) *
+            reverseLerp(lastAngle, degreesToRadians(180), degreesToRadians(0)) *
             angleDifferenceAdjusted;
 
         return pow(baseNerf + (1 - baseNerf) * vectorRepetition * maximum_vector_influence * stackFactor, 2);
     }
 
-    /** Maps a turn angle in radians to `[0, 1]` wideness via smoothstep from `40°` (`0`) up to `140°` (`1`). */
-    private static calcAngleWideness(angle: number): number {
-        return smoothstep(angle, degreesToRadians(40), degreesToRadians(140));
+    private static calculateWideAngleBonus(
+        current: OsuDifficultyHitObject, previous: OsuDifficultyHitObject,
+        currentDistance: number, previousDistance: number, withSliderTravelDistance: boolean
+    ): number {
+        if (current.angle === undefined || previous.angle === undefined)
+            return 0;
+
+        const wide_angle_multiplier = 2.1;
+        const wide_angle_time_scale = 1.2;
+
+        let wideAngleBonus = calculateAngleWideness(current.angle);
+        wideAngleBonus *= 0.25 + 0.75 * (
+            1 - Math.min(wideAngleBonus, pow(calculateAngleWideness(previous.angle), 3))
+        );
+
+        let currentRescaledVelocity = currentDistance / pow(current.adjustedDeltaTime, wide_angle_time_scale);
+        const previousRescaledVelocity = previousDistance / pow(previous.adjustedDeltaTime, wide_angle_time_scale);
+
+        if (previous.baseObject instanceof Slider && withSliderTravelDistance) {
+            const sliderDistance = previous.lazyTravelDistance + current.lazyJumpDistance;
+            currentRescaledVelocity = Math.max(currentRescaledVelocity, sliderDistance
+                / pow(current.adjustedDeltaTime, wide_angle_time_scale));
+        }
+
+        wideAngleBonus *= Math.min(currentRescaledVelocity, previousRescaledVelocity);
+
+        const osuLast2Object = current.previous(2) as OsuDifficultyHitObject;
+        if (osuLast2Object !== undefined) {
+            const lastBaseObject = previous.baseObject;
+            const last2BaseObject = osuLast2Object.baseObject;
+
+            const scalingFactor = toF32(OsuDifficultyHitObject.normalised_radius / toF32(lastBaseObject.radius));
+            const distance = toF32(
+                last2BaseObject.stackedPosition.subtract(lastBaseObject.stackedPosition).length * scalingFactor
+            );
+
+            if (distance < OsuDifficultyHitObject.normalised_radius) {
+                const wide_angle_object_repetition_nerf = 0.55;
+
+                wideAngleBonus *= 1 - wide_angle_object_repetition_nerf *
+                    smootherstep(distance, OsuDifficultyHitObject.normalised_radius, 0) *
+                    reverseLerp(
+                        current.lazyJumpDistance,
+                        OsuDifficultyHitObject.normalised_radius,
+                        OsuDifficultyHitObject.normalised_diameter * 1.5
+                    );
+            }
+        }
+
+        return wideAngleBonus * wide_angle_multiplier;
+    }
+
+    private static calculateVelocityChangeBonus(
+        current: OsuDifficultyHitObject, previous: OsuDifficultyHitObject,
+        currentDistance: number, currentVelocity: number, previousVelocity: number, withSliderTravelDistance: boolean
+    ): number {
+        if (Math.max(previousVelocity, currentVelocity) === 0)
+            return 0;
+
+        const velocity_change_multiplier = 0.8;
+
+        if (withSliderTravelDistance)
+            currentVelocity = currentDistance / current.adjustedDeltaTime;
+
+        currentVelocity = Math.max(
+            currentVelocity, OsuDifficultyHitObject.normalised_diameter / current.adjustedDeltaTime
+        );
+        previousVelocity = Math.max(
+            previousVelocity, OsuDifficultyHitObject.normalised_diameter / previous.adjustedDeltaTime
+        );
+
+        const distRatio = smoothstep(
+            Math.abs(previousVelocity - currentVelocity) / Math.max(previousVelocity, currentVelocity), 0, 1
+        );
+        const overlapVelocityBuff = Math.min(
+            OsuDifficultyHitObject.normalised_diameter * 1.25
+            / Math.min(current.adjustedDeltaTime, previous.adjustedDeltaTime),
+            Math.abs(previousVelocity - currentVelocity)
+        );
+        let velocityChangeBonus = overlapVelocityBuff * distRatio;
+        velocityChangeBonus *= pow(
+            Math.min(current.adjustedDeltaTime, previous.adjustedDeltaTime)
+            / Math.max(current.adjustedDeltaTime, previous.adjustedDeltaTime),
+            3
+        );
+
+        return velocityChangeBonus * velocity_change_multiplier;
+    }
+
+    private static calculateSliderBonus(current: OsuDifficultyHitObject): number {
+        const slider_multiplier = 1.3;
+
+        const slider = current.baseObject as Slider;
+        const adjustedTravelDistance = current.lazyTravelDistance * Math.max(
+            1, pow(slider.repeatCount, 0.3)
+        );
+        const sliderBonus = adjustedTravelDistance / current.lazyTravelTime;
+        const rescaledSliderBonus = sliderBonus < 1 ? sliderBonus : pow(sliderBonus, 0.75);
+
+        return rescaledSliderBonus * slider_multiplier;
     }
 
     /** Scales snap aim difficulty upward for very short inter-note intervals (`ms`). */
     private static highBpmBonus(ms: number) {
-        return 1 / (1 - pow(0.03, pow(ms / 1000, 0.65)));
+        return 1 / (1 - pow(0.03, pow(ms / 1000, 0.6)));
+    }
+}
+
+// biome-ignore lint/complexity/noStaticOnlyClass: Organization
+export class SpinnerEvaluator {
+    public static evaluateDifficultyOf(current: DifficultyHitObject): number {
+        if (!(current.baseObject instanceof Spinner))
+            return 0;
+
+        const spinner = current.baseObject;
+        const duration = spinner.duration / 1000;
+        const rps = spinner.spinsRequired / duration;
+
+        return rps / duration;
     }
 }

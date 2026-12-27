@@ -26,15 +26,24 @@ import {BeatmapDifficulty} from "../../Parse/Sections/BeatmapDifficulty";
 import type {DifficultyAttributes, PerformanceAttributes} from "../../Ruleset/Difficulty/Attributes";
 import {DifficultyCalculator, PerformanceCalculator} from "../../Ruleset/Difficulty/Calculators";
 import type {DifficultyHitObject} from "../../Ruleset/Difficulty/DifficultyHitObject";
-import {HarmonicSkill} from "../../Ruleset/Difficulty/Skills/HarmonicSkill";
 import type {Skill} from "../../Ruleset/Difficulty/Skills/Skill";
 import type {Mod} from "../../Ruleset/Mods/Mod";
 import {ModScoreV2} from "../../Ruleset/Mods/ModScoreV2";
+import type {HitObject} from "../../Ruleset/Objects/HitObject.ts";
 import {HitResult} from "../../Ruleset/Score/HitResult";
 import type {ScoreInfo} from "../../Ruleset/Score/ScoreInfo";
 import type {WorkingBeatmap} from "../../Ruleset/WorkingBeatmap";
 import {toInt} from "../../Utils/ConvertNumber";
-import {erf, erfInv, logistic, norm, pow, reverseLerp, SQRT2, smoothstep} from "../../Utils/DiffUtils";
+import {
+    erfInv,
+    logistic,
+    norm,
+    pow,
+    probabilityNormal,
+    reverseLerp,
+    SQRT2,
+    smoothstep
+} from "../../Utils/DiffUtils";
 import {calculateDifficultyPeppyStars, calculateNestedScorePerObject} from "../../Utils/LegacyScoreUtils";
 import {clamp, lerp} from "../../Utils/MathUtils";
 import {ModUtils} from "../../Utils/ModUtils";
@@ -162,12 +171,12 @@ export class OsuDifficultyCalculator extends DifficultyCalculator {
 
         const totalHits = beatmap.hitObjects.length;
 
-        const aimRating = pow(aimDifficultyValue, 0.63) * 0.02275;
-        const aimNoSlidersRating = pow(aimNoSlidersDifficultyValue, 0.63) * 0.02275;
-        const speedRating = Math.sqrt(speedDifficultyValue) * 0.0675;
-        const readingRating = Math.sqrt(readingDifficultyValue) * 0.0675;
+        const aimRating = this.calculateAimDifficultyRating(aimDifficultyValue);
+        const aimNoSlidersRating = this.calculateAimDifficultyRating(aimNoSlidersDifficultyValue);
+        const speedRating = this.calculateDifficultyRating(speedDifficultyValue);
+        const readingRating = this.calculateDifficultyRating(readingDifficultyValue);
         const flashlightRating = flashlight !== undefined
-            ? Math.sqrt(flashlight.difficultyValue) * 0.0675
+            ? this.calculateDifficultyRating(flashlight.difficultyValue)
             : undefined;
 
         const sliderFactor = aimDifficultyValue > 0 ? aimNoSlidersRating / aimRating : 1;
@@ -177,8 +186,8 @@ export class OsuDifficultyCalculator extends DifficultyCalculator {
         const scoreAttributes = new OsuLegacyScoreSimulator().simulate(this.workingBeatmap, beatmap);
 
         const baseAimPerformance = OsuPerformanceCalculator.difficultyToPerformance(aimRating);
-        const baseSpeedPerformance = HarmonicSkill.difficultyToPerformance(speedRating);
-        const baseReadingPerformance = HarmonicSkill.difficultyToPerformance(readingRating);
+        const baseSpeedPerformance = OsuPerformanceCalculator.difficultyToPerformance(speedRating);
+        const baseReadingPerformance = OsuPerformanceCalculator.difficultyToPerformance(readingRating);
         const baseFlashlightPerformance = flashlightRating !== undefined
             ? Flashlight.difficultyToPerformance(flashlightRating)
             : 0;
@@ -228,14 +237,27 @@ export class OsuDifficultyCalculator extends DifficultyCalculator {
         const objects: DifficultyHitObject[] = [];
         const clockRate = ModUtils.calculateRateWithMods(mods);
 
-        for (let i = 1; i < beatmap.hitObjects.length; i++)
-            objects.push(new OsuDifficultyHitObject(
-                beatmap.hitObjects[i],
-                beatmap.hitObjects[i - 1],
-                clockRate,
-                objects,
-                objects.length
-            ));
+        let previous: HitObject | undefined;
+        if (!(beatmap.hitObjects[0] instanceof Spinner) || beatmap.hitObjects[0].spinsRequired > 0)
+            previous = beatmap.hitObjects[0];
+
+        for (let i = 1; i < beatmap.hitObjects.length; i++) {
+            const current = beatmap.hitObjects[i];
+
+            if (current instanceof Spinner && current.spinsRequired <= 0)
+                continue;
+
+            if (previous !== undefined)
+                objects.push(new OsuDifficultyHitObject(
+                    current,
+                    previous,
+                    clockRate,
+                    objects,
+                    objects.length
+                ));
+
+            previous = current;
+        }
 
         return objects;
     }
@@ -259,6 +281,14 @@ export class OsuDifficultyCalculator extends DifficultyCalculator {
             skills.push(new Flashlight(mods, beatmap.hitObjects.length));
 
         return skills;
+    }
+
+    private calculateAimDifficultyRating(value: number): number {
+        return pow(value, 0.64) * 0.02105;
+    }
+
+    private calculateDifficultyRating(value: number): number {
+        return Math.sqrt(value) * 0.0675;
     }
 }
 
@@ -368,7 +398,7 @@ export class OsuPerformanceCalculator extends PerformanceCalculator {
             && score.legacyTotalScore !== undefined
             && score.legacyTotalScore > 0
         ) {
-            const legacyScoreMissCalculator = new OsuLegacyScoreMissCalculator(score, mods, osuAttributes);
+            const legacyScoreMissCalculator = new OsuLegacyScoreMissCalculator(score, osuAttributes);
             scoreBasedEstimatedMissCount = legacyScoreMissCalculator.calculate();
 
             this.effectiveMissCount = scoreBasedEstimatedMissCount;
@@ -511,7 +541,8 @@ export class OsuPerformanceCalculator extends PerformanceCalculator {
         if (mods.some(m => m instanceof OsuModRelax) || this.speedDeviation === undefined)
             return 0;
 
-        let speedValue = HarmonicSkill.difficultyToPerformance(attributes.speedDifficulty);
+        const speedDifficulty = attributes.speedDifficulty * this.calculateSpeedHighDeviationNerf(attributes);
+        let speedValue = OsuPerformanceCalculator.difficultyToPerformance(speedDifficulty);
 
         if (this.effectiveMissCount > 0) {
             const relevantMissCount = Math.min(
@@ -525,11 +556,8 @@ export class OsuPerformanceCalculator extends PerformanceCalculator {
         if (mods.some(m => m instanceof OsuModBlinds))
             speedValue *= 1.12;
 
-        const speedHighDeviationMultiplier = this.calculateSpeedHighDeviationNerf(attributes);
-        speedValue *= speedHighDeviationMultiplier;
-
-        const effectiveHitWindow = 20 * pow(4 / attributes.speedDifficulty, 0.35);
-        const effectiveAccuracy = erf(effectiveHitWindow / this.speedDeviation);
+        const effectiveHitWindow = SQRT2 * 20 * pow(4 / speedDifficulty, 0.35);
+        const effectiveAccuracy = probabilityNormal(effectiveHitWindow, this.speedDeviation);
 
         speedValue *= pow(effectiveAccuracy, 2);
         return speedValue;
@@ -580,7 +608,7 @@ export class OsuPerformanceCalculator extends PerformanceCalculator {
 
     /** Computes reading performance points from reading difficulty, effective miss and aim slider-break penalties, and cubed score accuracy. */
     private computeReadingValue(attributes: OsuDifficultyAttributes): number {
-        let readingValue = HarmonicSkill.difficultyToPerformance(attributes.readingDifficulty);
+        let readingValue = OsuPerformanceCalculator.difficultyToPerformance(attributes.readingDifficulty);
 
         if (this.effectiveMissCount > 0)
             readingValue *= this.calculateMissPenalty(
@@ -729,9 +757,9 @@ export class OsuPerformanceCalculator extends PerformanceCalculator {
         let deviation = this.okHitWindow / Math.sqrt(3);
         if (pLowerBound > 0.01) {
             deviation = this.greatHitWindow / (SQRT2 * erfInv(pLowerBound));
-            const okHitWindowTailAmount = Math.sqrt(2 / Math.PI) *
-                this.okHitWindow * Math.exp(-0.5 * pow(this.okHitWindow / deviation, 2))
-                / (deviation * erf(this.okHitWindow / (SQRT2 * deviation)));
+            const okHitWindowTailAmount = Math.sqrt(2 / Math.PI)
+                * this.okHitWindow * Math.exp(-0.5 * pow(this.okHitWindow / deviation, 2))
+                / (deviation * probabilityNormal(this.okHitWindow, deviation));
 
             deviation *= Math.sqrt(1 - okHitWindowTailAmount);
         }
@@ -774,21 +802,20 @@ export class OsuPerformanceCalculator extends PerformanceCalculator {
         if (this.speedDeviation === undefined)
             return 0;
 
-        const speedValue = HarmonicSkill.difficultyToPerformance(attributes.speedDifficulty);
-        const excessSpeedDifficultyCutoff = 100 + 220 * pow(22 / this.speedDeviation, 6.5);
+        const excessSpeedDifficultyCutoff = 2.9 + 1.45 * pow(22 / this.speedDeviation, 5);
 
-        if (speedValue <= excessSpeedDifficultyCutoff)
+        if (attributes.speedDifficulty <= excessSpeedDifficultyCutoff)
             return 1;
 
-        const scale = 50;
+        const scale = 0.45;
 
-        let adjustedSpeedValue = scale * (
-            Math.log((speedValue - excessSpeedDifficultyCutoff) / scale + 1) + excessSpeedDifficultyCutoff / scale
+        let adjustedSpeedDifficulty = scale * (
+            Math.log((attributes.speedDifficulty - excessSpeedDifficultyCutoff) / scale + 1) + excessSpeedDifficultyCutoff / scale
         );
         const amount = 1 - reverseLerp(this.speedDeviation, 22, 27);
-        adjustedSpeedValue = lerp(adjustedSpeedValue, speedValue, amount);
+        adjustedSpeedDifficulty = lerp(adjustedSpeedDifficulty, attributes.speedDifficulty, amount);
 
-        return adjustedSpeedValue / speedValue;
+        return adjustedSpeedDifficulty / attributes.speedDifficulty;
     }
 
     /** Computes the sub-linear `(scoreMaxCombo / maxCombo)^0.8` scaling factor used by Flashlight performance. */
