@@ -22,7 +22,6 @@
 
 import {GeometricSeries} from "../../../Ruleset/Difficulty/Aggregation.ts";
 import type {DifficultyHitObject} from "../../../Ruleset/Difficulty/DifficultyHitObject";
-import {StrainDecaySkill} from "../../../Ruleset/Difficulty/Skills/StrainDecaySkill";
 import {VariableLengthStrainSkill} from "../../../Ruleset/Difficulty/Skills/VariableLengthStrainSkill.ts";
 import type {Mod} from "../../../Ruleset/Mods/Mod";
 import {pow} from "../../../Utils/DiffUtils";

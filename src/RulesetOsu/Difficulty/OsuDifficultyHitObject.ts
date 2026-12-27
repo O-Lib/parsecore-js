@@ -30,7 +30,6 @@ import type {Vector2} from "../../Utils/Vector2";
 import {OsuModHidden} from "../Mods/OsuModHidden";
 import {OsuHitObject} from "../Objects/OsuHitObject";
 import {Slider, SliderRepeat, SliderTick} from "../Objects/Slider";
-import {Spinner} from "../Objects/Spinner";
 
 /** osu!standard difficulty hit object storing normalized jump distances, slider cursor tracking geometry, angles, and timing metrics. */
 export class OsuDifficultyHitObject extends DifficultyHitObject {

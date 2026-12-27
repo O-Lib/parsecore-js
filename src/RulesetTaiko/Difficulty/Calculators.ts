@@ -37,7 +37,7 @@ import type {ScoreInfo} from "../../Ruleset/Score/ScoreInfo";
 import type {WorkingBeatmap} from "../../Ruleset/WorkingBeatmap";
 import {sum} from "../../Utils/Array";
 import {toInt} from "../../Utils/ConvertNumber";
-import {erf, erfInv, logistic, norm, pow, probabilityNormal, reverseLerp, SQRT2} from "../../Utils/DiffUtils";
+import {erfInv, logistic, norm, pow, probabilityNormal, reverseLerp, SQRT2} from "../../Utils/DiffUtils";
 import {ModUtils} from "../../Utils/ModUtils";
 import {TaikoModRelax} from "../Mods/TaikoModRelax";
 import {TaikoHitWindows} from "../Score/TaikoHitWindows";
