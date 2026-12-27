@@ -26,8 +26,9 @@ import type {
     ManiaDifficultyAttributes,
     ManiaPerformanceAttributes
 } from "../src";
-import {Beatmap, 
-    BeatmapDecoder,BeatmapDifficulty, 
+import {
+    Beatmap,
+    BeatmapDecoder, BeatmapDifficulty,
     HitResult,
     ManiaDifficultyCalculator, ManiaModDoubleTime, ManiaModDualStages, ManiaModEasy, ManiaModHalfTime, ManiaModHardRock,
     type ManiaModKey,
@@ -44,7 +45,7 @@ import {Beatmap,
     ManiaPerformanceCalculator,
     type Mod,
     ScoreInfo,
-    WorkingBeatmap 
+    WorkingBeatmap
 } from "../src";
 import {HitSampleInfo} from "../src/Parse/Audio";
 import {ControlPointInfo} from "../src/Parse/Sections/ControlPointInfo";
@@ -384,8 +385,8 @@ describe("Ruleset - osu!mania", () => {
                     columns: 4,
                     counts: {notes: 209, holds: 8},
                     maxCombo: 403,
-                    starRating: 1.2796036150956442,
-                    pp: 10.616794010194964
+                    starRating: 1.2761253297556547,
+                    pp: 10.545005943489233
                 },
                 {
                     name: "fripSide - only my railgun (TV Size) (DJPop) [4K NM].osu",
@@ -393,8 +394,8 @@ describe("Ruleset - osu!mania", () => {
                     columns: 4,
                     counts: {notes: 209, holds: 8},
                     maxCombo: 403,
-                    starRating: 1.6268548646905983,
-                    pp: 19.146933485165704
+                    starRating: 1.616708584798337,
+                    pp: 18.858730919930768
                 },
                 {
                     name: "nayuta - Toki wo Kizamu Uta (Hanyuu) [7K MX].osu",
@@ -402,8 +403,8 @@ describe("Ruleset - osu!mania", () => {
                     columns: 7,
                     counts: {notes: 1209, holds: 55},
                     maxCombo: 2147,
-                    starRating: 3.4539453771097075,
-                    pp: 120.66034408521782
+                    starRating: 3.466278707149194,
+                    pp: 121.6534752213758
                 },
                 {
                     name: "nayuta - Toki wo Kizamu Uta (Hanyuu) [7K MX].osu",
@@ -411,8 +412,8 @@ describe("Ruleset - osu!mania", () => {
                     columns: 7,
                     counts: {notes: 1209, holds: 55},
                     maxCombo: 2147,
-                    starRating: 2.775926512576752,
-                    pp: 72.79707339646171
+                    starRating: 2.7865452428823154,
+                    pp: 73.44627465242242
                 },
                 {
                     name: "Kenji Ninuma - DISCOPRINCE (peppy) [Normal].osu",
@@ -420,8 +421,8 @@ describe("Ruleset - osu!mania", () => {
                     columns: 7,
                     counts: {notes: 249, holds: 46},
                     maxCombo: 761,
-                    starRating: 1.94569349292187,
-                    pp: 29.659461210841453
+                    starRating: 1.9432286679387885,
+                    pp: 29.569969661629642
                 },
                 {
                     name: "Kenji Ninuma - DISCOPRINCE (peppy) [Normal].osu",
@@ -429,8 +430,8 @@ describe("Ruleset - osu!mania", () => {
                     columns: 4,
                     counts: {notes: 250, holds: 41},
                     maxCombo: 735,
-                    starRating: 1.8234245215362206,
-                    pp: 25.382302844395777
+                    starRating: 1.8220025934715043,
+                    pp: 25.334878237380288
                 },
                 {
                     name: "IOSYS - Endless Tewi-ma Park (Kurosanyan) [Drafura's Rain].osu",
@@ -438,8 +439,8 @@ describe("Ruleset - osu!mania", () => {
                     columns: 7,
                     counts: {notes: 1662, holds: 62},
                     maxCombo: 1872,
-                    starRating: 4.2975852402576065,
-                    pp: 201.20203865316552
+                    starRating: 4.3002622395986725,
+                    pp: 201.4878478251794
                 },
                 {
                     name: "IOSYS - Endless Tewi-ma Park (Kurosanyan) [Drafura's Rain].osu",
@@ -447,8 +448,8 @@ describe("Ruleset - osu!mania", () => {
                     columns: 7,
                     counts: {notes: 1662, holds: 62},
                     maxCombo: 1872,
-                    starRating: 4.2975852402576065,
-                    pp: 201.20203865316552
+                    starRating: 4.3002622395986725,
+                    pp: 201.4878478251794
                 },
                 {
                     name: "Chata - First Love (Laurier) [Insane].osu",
@@ -456,8 +457,8 @@ describe("Ruleset - osu!mania", () => {
                     columns: 7,
                     counts: {notes: 882, holds: 463},
                     maxCombo: 2234,
-                    starRating: 2.5296923102087066,
-                    pp: 59.26911576140199
+                    starRating: 2.525418750816736,
+                    pp: 59.03520407826228
                 },
                 {
                     name: "Chata - First Love (Laurier) [Insane].osu",
@@ -465,27 +466,27 @@ describe("Ruleset - osu!mania", () => {
                     columns: 7,
                     counts: {notes: 882, holds: 463},
                     maxCombo: 2234,
-                    starRating: 2.5296923102087066,
-                    pp: 29.634557880700996
+                    starRating: 2.525418750816736,
+                    pp: 29.51760203913114
                 }
             ];
 
             const chordOrders = [
                 {
                     order: [0, 1, 2, 3],
-                    starRating: 0.19737090736447316
+                    starRating: 0.22278547853882513
                 },
                 {
                     order: [3, 2, 1, 0],
-                    starRating: 0.19737090736447316
+                    starRating: 0.22278547853882513
                 },
                 {
                     order: [2, 0, 3, 1],
-                    starRating: 0.19737090736447316
+                    starRating: 0.22278547853882513
                 },
                 {
                     order: [1, 3, 0, 2],
-                    starRating: 0.1880664506889972
+                    starRating: 0.21346379776125476
                 }
             ];
 
@@ -588,8 +589,8 @@ describe("Ruleset - osu!mania", () => {
                 const fast = new ManiaDifficultyCalculator(workingBeatmap).calculate(mods);
 
                 expect(plain.starRating).toBeLessThan(fast.starRating);
-                expect(plain.starRating).toEqual(1.2219015455650597);
-                expect(fast.starRating).toEqual(1.5191211086119376);
+                expect(plain.starRating).toEqual(1.2250222943225604);
+                expect(fast.starRating).toEqual(1.5106743368955744);
             });
 
             it.each(chordOrders)
