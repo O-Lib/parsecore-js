@@ -22,11 +22,13 @@
 
 import {basename} from "node:path";
 import {describe, expect, it} from "vitest";
-import type {Beatmap, 
+import type {
+    Beatmap,
     CatchDifficultyAttributes,
-    CatchPerformanceAttributes} from "../src";
+    CatchPerformanceAttributes
+} from "../src";
 import {
-    BeatmapDecoder,BeatmapDifficulty, 
+    BeatmapDecoder, BeatmapDifficulty,
     CatchDifficultyCalculator,
     CatchModDoubleTime,
     CatchModEasy,
@@ -35,14 +37,15 @@ import {
     CatchPerformanceCalculator, HitResult,
     type Mod,
     ScoreInfo,
-    WorkingBeatmap 
+    WorkingBeatmap
 } from "../src";
 import {spanCount} from "../src/Interfaces/HitObjects/HasRepeats";
 import type {DifficultyHitObject} from "../src/Ruleset/Difficulty/DifficultyHitObject";
 import {CatchBeatmap} from "../src/RulesetCatch/Beatmaps";
 import {Catch} from "../src/RulesetCatch/Catch";
-import {CatchDifficultyHitObject} from "../src/RulesetCatch/Difficulty/CatchDifficultyHitObject";
 import {MovementEvaluator} from "../src/RulesetCatch/Difficulty/Evaluators/MovementEvaluator";
+import {CatchDifficultyHitObject} from "../src/RulesetCatch/Difficulty/Preprocessing/CatchDifficultyHitObject.ts";
+import {Flow} from "../src/RulesetCatch/Difficulty/Preprocessing/Flow.ts";
 import {Banana, BananaShower} from "../src/RulesetCatch/Objects/BananaShower";
 import {CatchHitObject} from "../src/RulesetCatch/Objects/CatchHitObject";
 import {Droplet, TinyDroplet} from "../src/RulesetCatch/Objects/Droplet";
@@ -220,74 +223,74 @@ describe("Ruleset - osu!catch", () => {
                 {
                     name: "IOSYS - Taihen na Mono no Shoushitsu (DJPop) [Kana's CTB].osu",
                     mods: "",
-                    starRating: 4.098745127925479,
+                    starRating: 4.233326357893972,
                     maxCombo: 1009,
                     counts: {fruits: 1008, droplets: 1, tinyDroplets: 138, bananas: 98},
                     hyperdashes: 60,
-                    pp: 186.99951402045778,
+                    pp: 206.8778952466948,
                 },
                 {
                     name: "IOSYS - Taihen na Mono no Shoushitsu (DJPop) [Kana's CTB].osu",
                     mods: "DT",
-                    starRating: 5.534967141016891,
+                    starRating: 5.552479668514169,
                     maxCombo: 1009,
                     counts: {fruits: 1008, droplets: 1, tinyDroplets: 138, bananas: 98},
                     hyperdashes: 60,
-                    pp: 363.92609890940946
+                    pp: 390.2425234262147
                 },
                 {
                     name: "IOSYS - Taihen na Mono no Shoushitsu (DJPop) [Kana's CTB].osu",
                     mods: "HR",
-                    starRating: 5.14857693153876,
+                    starRating: 5.43534486071942,
                     maxCombo: 1009,
                     counts: {fruits: 1008, droplets: 1, tinyDroplets: 138, bananas: 98},
                     hyperdashes: 68,
-                    pp: 324.69476189269113
+                    pp: 384.8034299309055
                 },
                 {
                     name: "Kenji Ninuma - DISCOPRINCE (peppy) [Normal].osu",
                     mods: "",
-                    starRating: 1.2469803911193629,
+                    starRating: 1.2361923823108467,
                     maxCombo: 310,
                     counts: {fruits: 235, droplets: 75, tinyDroplets: 360, bananas: 116},
                     hyperdashes: 0,
-                    pp: 16.677338779476052
+                    pp: 16.300492303068502
                 },
                 {
                     name: "Marika - Knowing short ver. (Konei) [Rain].osu",
                     mods: "",
-                    starRating: 3.6680675908589313,
+                    starRating: 3.6720195266304225,
                     maxCombo: 407,
                     counts: {fruits: 403, droplets: 4, tinyDroplets: 120, bananas: 33},
                     hyperdashes: 25,
-                    pp: 139.6335217994471
+                    pp: 153.40999399802712
                 },
                 {
                     name: "Marika - Knowing short ver. (Konei) [Rain].osu",
                     mods: "EZ",
-                    starRating: 3.912936057070208,
+                    starRating: 3.8647224002405522,
                     maxCombo: 407,
                     counts: {fruits: 403, droplets: 4, tinyDroplets: 120, bananas: 33},
                     hyperdashes: 14,
-                    pp: 174.81205111555656
+                    pp: 187.90697961748592
                 },
                 {
                     name: "Yuuki Aoi - PLATINUM (Short Ver.) (DJPop) [STAC's Platter].osu",
                     mods: "",
-                    starRating: 3.402670986873391,
+                    starRating: 3.289148254066425,
                     maxCombo: 438,
                     counts: {fruits: 391, droplets: 47, tinyDroplets: 160, bananas: 33},
                     hyperdashes: 25,
-                    pp: 120.58600720476915
+                    pp: 121.70683635222073
                 },
                 {
                     name: "Yuuki Aoi - PLATINUM (Short Ver.) (DJPop) [STAC's Platter].osu",
                     mods: "HT",
-                    starRating: 2.710854124978523,
+                    starRating: 2.709958323469192,
                     maxCombo: 438,
                     counts: {fruits: 391, droplets: 47, tinyDroplets: 160, bananas: 33},
                     hyperdashes: 25,
-                    pp: 77.12900347305448
+                    pp: 81.66439037348862
                 }
             ];
 
@@ -434,6 +437,7 @@ describe("Ruleset - osu!catch", () => {
                 const {playableBeatmap} = convert(hitObjects, circleSize);
 
                 const objects: DifficultyHitObject[] = [];
+                const flows: Flow[] = [];
 
                 const mods: Mod[] = [];
                 const clockRate = ModUtils.calculateRateWithMods(mods);
@@ -448,7 +452,7 @@ describe("Ruleset - osu!catch", () => {
                         1 - toF32(
                             Math.max(
                                 0,
-                                toF32(difficulty.circleSize - toF32(5.5))
+                                toF32(difficulty.circleSize - toF32(6))
                             ) * toF32(0.0625)
                         )
                     )
@@ -465,7 +469,8 @@ describe("Ruleset - osu!catch", () => {
                             clockRate,
                             objects,
                             objects.length,
-                            halfCatcherWidth
+                            halfCatcherWidth,
+                            flows
                         ));
 
                     lastObject = hitObject;
@@ -476,7 +481,7 @@ describe("Ruleset - osu!catch", () => {
 
             function difficulties(objects: string, circleSize = 4): number[] {
                 return difficultyObjects(objects, circleSize)
-                    .map(o => MovementEvaluator.evaluateDifficultyOf(o));
+                    .map(o => MovementEvaluator.evaluateDifficultyOf(o, circleSize));
             }
 
             it("Standing still is worth nothing", () => {
@@ -517,16 +522,16 @@ describe("Ruleset - osu!catch", () => {
                 const onTheEdge = objects.filter(
                     o => o instanceof CatchDifficultyHitObject
                         && o.lastObject.distanceToHyperDash > 0
-                        && o.lastObject.distanceToHyperDash <= 20
+                        && o.lastObject.distanceToHyperDash <= 30
                 ) as CatchDifficultyHitObject[];
                 expect(onTheEdge.length).toBeGreaterThan(0);
 
                 for (const difficultObject of onTheEdge) {
-                    const withBonus = MovementEvaluator.evaluateDifficultyOf(difficultObject);
+                    const withBonus = MovementEvaluator.evaluateDifficultyOf(difficultObject, 4);
                     const spare = difficultObject.lastObject.distanceToHyperDash;
-                    difficultObject.lastObject.distanceToHyperDash = 20 + 1;
+                    difficultObject.lastObject.distanceToHyperDash = 30 + 1;
 
-                    const withoutBonus = MovementEvaluator.evaluateDifficultyOf(difficultObject);
+                    const withoutBonus = MovementEvaluator.evaluateDifficultyOf(difficultObject, 4);
                     difficultObject.lastObject.distanceToHyperDash = spare;
 
                     expect(withBonus).toBeGreaterThan(withoutBonus);
@@ -544,9 +549,9 @@ describe("Ruleset - osu!catch", () => {
                 for (const diffObject of hyper) {
                     expect(diffObject.lastObject.distanceToHyperDash).toBe(0);
 
-                    const withZero = MovementEvaluator.evaluateDifficultyOf(diffObject);
+                    const withZero = MovementEvaluator.evaluateDifficultyOf(diffObject, 4);
                     diffObject.lastObject.distanceToHyperDash = 21;
-                    const withoutEdge = MovementEvaluator.evaluateDifficultyOf(diffObject);
+                    const withoutEdge = MovementEvaluator.evaluateDifficultyOf(diffObject, 4);
 
                     expect(withZero).toEqual(approximate(withoutEdge));
                 }
