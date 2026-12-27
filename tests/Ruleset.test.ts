@@ -21,16 +21,17 @@
 // SOFTWARE.
 
 import {describe, expect, it} from "vitest";
-import type {Beatmap, Mod } from "../src";
+import type {Beatmap, Mod} from "../src";
 import {
-    BeatmapDecoder,BeatmapDifficulty, 
+    BeatmapDecoder, BeatmapDifficulty,
     OsuModDoubleTime,
     OsuModEasy,
     OsuModHalfTime,
     OsuModHardRock,
     OsuModHidden,
-    WorkingBeatmap 
+    WorkingBeatmap
 } from "../src";
+import {GeometricSeries} from "../src/Ruleset/Difficulty/Aggregation.ts";
 import {DifficultyHitObject} from "../src/Ruleset/Difficulty/DifficultyHitObject";
 import {StrainDecaySkill} from "../src/Ruleset/Difficulty/Skills/StrainDecaySkill";
 import type {ConvertSlider} from "../src/Ruleset/Objects/ConvertHitObject";
@@ -145,6 +146,10 @@ describe("Ruleset", () => {
 
                 constructor(mods: Mod[] = []) {
                     super(mods);
+                }
+
+                public override get difficultyValue(): number {
+                    return GeometricSeries.reduce(this.getCurrentStrainPeaks());
                 }
 
                 protected override strainValueOf(_current: DifficultyHitObject): number {
