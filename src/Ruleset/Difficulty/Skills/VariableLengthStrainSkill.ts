@@ -42,27 +42,21 @@ export abstract class VariableLengthStrainSkill extends Skill {
     private readonly queuedStrains: { strainValue: number, startTime: number }[] = [];
     private finalPeak?: StrainPeak;
 
-    /**
-     * Initializes a variable-length strain skill.
-     *
-     * @param mods - Mods active during difficulty calculation.
-     * @param decayWeight - Exponential decay factor used to weight peaks and size the retained peak window (defaults to `0.9`).
-     * @param maxSectionLength - Maximum duration of a single strain section in milliseconds (defaults to `400`).
-     */
     protected constructor(
         mods: Mod[],
         protected readonly decayWeight: number = 0.9,
-        protected readonly maxSectionLength: number = 400
+        protected readonly maxSectionLength: number = 400,
+        protected readonly useGeometricSumOptimisations: boolean = true
     ) {
         super(mods);
-        this.maxStoredLength = 11 / (1 - decayWeight);
+        this.maxStoredLength = 11 / Math.log(1 / decayWeight);
     }
 
     /**
      * Strain peaks sorted in descending order of {@link StrainPeak.value}.
      * Lazily inserts the active section's trailing peak on first read after processing.
      */
-    public get CurrentStrainPeaks(): StrainPeak[] {
+    public getCurrentStrainPeaks(): StrainPeak[] {
         if (this.finalPeak === undefined) {
             this.finalPeak = new StrainPeak(this.currentSectionPeak, this.currentSectionEnd - this.currentSectionBegin);
             addInPlace(this.strainPeaks, this.finalPeak, (a, b) => b.value - a.value);
@@ -81,7 +75,7 @@ export abstract class VariableLengthStrainSkill extends Skill {
         if (this.objectDifficulties.length === 0)
             return 0;
 
-        const consistentTopStrain = difficultyValue * (1 - this.decayWeight);
+        const consistentTopStrain = difficultyValue * Math.log(1 / this.decayWeight);
 
         if (consistentTopStrain === 0)
             return this.objectDifficulties.length;
@@ -172,16 +166,22 @@ export abstract class VariableLengthStrainSkill extends Skill {
 
         const peak = new StrainPeak(this.currentSectionPeak, sectionLength);
         addInPlace(this.strainPeaks, peak, (a, b) => b.value - a.value);
+
+        if (this.useGeometricSumOptimisations)
+            this.applyGeometricSumOptimisations(sectionLength);
+    }
+
+    private startNewSectionFrom(time: number, current: DifficultyHitObject): void {
+        this.currentSectionPeak = this.calculateInitialStrain(time, current);
+    }
+
+    private applyGeometricSumOptimisations(sectionLength: number): void {
         this.totalLength += sectionLength;
 
         while (this.totalLength > this.maxStoredLength * this.maxSectionLength) {
             this.totalLength -= this.strainPeaks.at(-1)!.sectionLength;
             this.strainPeaks.pop();
         }
-    }
-
-    private startNewSectionFrom(time: number, current: DifficultyHitObject): void {
-        this.currentSectionPeak = this.calculateInitialStrain(time, current);
     }
 }
 

@@ -85,24 +85,6 @@ export abstract class StrainSkill extends Skill {
     }
 
     /**
-     * Sorts positive section strain peaks in descending order and sums them with geometrically
-     * decaying weights starting at `1` and multiplying by {@link decayWeight} per rank.
-     */
-    public override get difficultyValue(): number {
-        let difficulty = 0;
-        let weight = 1;
-
-        const peaks = this.getCurrentStrainPeaks().filter(p => p > 0);
-
-        for (const strain of peaks.sort((a, b) => b - a)) {
-            difficulty += strain * weight;
-            weight *= this.decayWeight;
-        }
-
-        return difficulty;
-    }
-
-    /**
      * Computes the strain value at the given hit object.
      *
      * @param current - Difficulty hit object to evaluate.
