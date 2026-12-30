@@ -10,6 +10,7 @@ import {
     pow,
     sigmoid,
     smoothstep,
+    toInt32,
     unlerp
 } from "../src/core/math";
 import {applyDifficultyMods, hasMod, ModFlag, resolveMods} from "../src/core/mods";
@@ -111,6 +112,14 @@ describe("Core", () => {
             expect(bankersRound(3.5)).toBe(4);
             expect(bankersRound(4.4)).toBe(4);
             expect(bankersRound(4.6)).toBe(5);
+        });
+
+        it("cuts numbers off to int32 without wrapping around", () => {
+            expect(toInt32(2.9)).toBe(2);
+            expect(toInt32(-2.9)).toBe(-2);
+            expect(toInt32(2147483647)).toBe(2147483647);
+            expect(toInt32(2147483671)).toBe(2147483647);
+            expect(toInt32(-2147483700)).toBe(-2147483648);
         });
 
         it("evaluates pow, pNorm, clamp, unlerp, smoothstep, sigmoid, erf, and erfInv", () => {
