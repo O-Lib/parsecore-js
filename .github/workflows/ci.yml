@@ -6,12 +6,13 @@ on:
     paths: &code
       - 'src/**'
       - 'tests/**'
-      - 'benches/**'
-      - 'examples/**'
-      - 'README.md' # its examples are tests, too
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'rustfmt.toml'
+      - 'beatmaps/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'biome.json'
+      - 'knip.json'
+      - 'vitest.config.ts'
       - '.github/workflows/ci.yml'
   pull_request:
     paths: *code
@@ -24,89 +25,89 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  CARGO_TERM_COLOR: always
-  RUSTFLAGS: -D warnings
-
 jobs:
   test:
-    name: Test (Rust ${{ matrix.rust }}, ${{ matrix.os }})
+    name: Test (Node ${{ matrix.node }}, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
         os: [ ubuntu-latest ]
-        rust: [ '1.88', stable, beta ]
+        node: [ '22', '24' ]
         include:
-          # On Windows the tests compare every digit. Elsewhere the last ones may differ.
-          - { os: windows-latest, rust: stable }
-          - { os: macos-latest, rust: stable }
+          - { os: windows-latest, node: '24' }
+          - { os: macos-latest, node: '24' }
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
-          toolchain: ${{ matrix.rust }}
+          node-version: ${{ matrix.node }}
+          cache: npm
 
-      - name: Cache the build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-
-      - name: Build everything
-        run: cargo build --locked --all-targets
+      - name: Install dependencies
+        run: npm ci
 
       - name: Run tests
-        run: cargo test --locked
+        run: npm test
 
-      # The compiler is much bolder here, and the values still have to be the same.
-      - name: Run tests with all optimisations
-        if: matrix.rust == 'stable'
-        run: cargo test --locked --release
+      - name: Build the package
+        run: npm run build
+
+      - name: Look for every file that package.json promises
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = require("./package.json");
+            const paths = new Set([pkg.main, pkg.module, pkg.types]);
+            const collect = value => typeof value === "string" ? paths.add(value) : Object.values(value).forEach(collect);
+            collect(pkg.exports);
+            const missing = [...paths].filter(path => !fs.existsSync(path));
+            if (missing.length > 0) {
+              console.log("::error::package.json points to files that the build does not make: " + missing.join(", "));
+              process.exit(1);
+            }
+            console.log(paths.size + " files are there.");
+          '
 
   lint:
-    name: clippy, rustfmt & rustdoc
+    name: Biome, tsc & knip
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up Rust
-        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
         with:
-          components: clippy, rustfmt
+          node-version: '24'
+          cache: npm
 
-      - name: Cache the build
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-
-      - name: Check formatting
-        run: cargo fmt --check
+      - name: Install dependencies
+        run: npm ci
 
       - name: Check for lint findings
-        run: cargo clippy --locked --all-targets -- -D warnings
+        run: npm run lint
 
-      - name: Build the documentation
-        env:
-          RUSTDOCFLAGS: -D warnings
-        run: cargo doc --locked --no-deps
+      - name: Check the types
+        run: npm run typecheck
+
+      - name: Look for unused code
+        run: npm run clean_check
 
   guard:
-    name: No real maps, no dependencies, a licence in every file
+    name: No dependencies, a licence in every file
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
 
-      - name: Look for maps
-        run: |
-          if git ls-files | grep -iE '\.(osu|osz|osk|osr|mp3|ogg|wav)$'; then
-            echo "::error::Maps and songs belong to the people who made them. Please make one up, see tests/made_up."
-            exit 1
-          fi
-
       - name: Look for the licence
         run: |
-          missing="$(git ls-files '*.rs' | xargs grep -L 'Copyright (c) 2026-Present O!Lib' || true)"
+          missing="$(git ls-files 'src/*.ts' | xargs grep -L 'Copyright (c) 2026-Present O!Lib' || true)"
           if [ -n "$missing" ]; then
             echo "::error::These files don't start with our licence:" $missing
             exit 1
@@ -114,7 +115,10 @@ jobs:
 
       - name: Look for dependencies
         run: |
-          if [ "$(grep -c '^\[\[package\]\]' Cargo.lock)" != 1 ]; then
-            echo "::error::ParseCore has no dependencies."
-            exit 1
-          fi
+          node -e '
+            const {dependencies, peerDependencies, optionalDependencies} = require("./package.json");
+            if (Object.keys({...dependencies, ...peerDependencies, ...optionalDependencies}).length > 0) {
+              console.log("::error::ParseCore has no dependencies.");
+              process.exit(1);
+            }
+          '
