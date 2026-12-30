@@ -62,7 +62,7 @@
 
 - name: "Scope: Packaging"
   color: "fbca04"
-  description: "Relates to Cargo.toml, build, or release"
+  description: "Relates to package.json, build, or release"
 
 # Priority
 - name: "Priority: Critical"
