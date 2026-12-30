@@ -21,6 +21,7 @@
 // SOFTWARE.
 //
 
+import {assertNestedLimit} from "../../core/curve/slider-events";
 import {approxEqual, clamp} from "../../core/math";
 import {applyDifficultyMods, type ResolvedMods} from "../../core/mods";
 import {adjustedBeatLength} from "../../core/scaling";
@@ -132,6 +133,8 @@ export function prepareTaikoBeatmap(beatmap: BeatmapData, mods: ResolvedMods): T
                         startTime: t,
                         endTime: t
                     });
+
+                    assertNestedLimit(converted.length);
 
                     if (nodeSounds !== undefined)
                         nodeIdx = (nodeIdx + 1) % nodeSounds.length;
