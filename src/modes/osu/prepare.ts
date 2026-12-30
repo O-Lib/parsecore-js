@@ -22,7 +22,7 @@
 //
 
 import {type BakedCurve, getSliderCurve, type Point2D, sampleRepeatingCurve} from "../../core/curve/slider-curve";
-import {MilestoneKind, visitSliderMilestones} from "../../core/curve/slider-events";
+import {assertNestedLimit, MilestoneKind, visitSliderMilestones} from "../../core/curve/slider-events";
 import {clamp} from "../../core/math";
 import {applyDifficultyMods, hasMod, ModFlag, type ResolvedMods} from "../../core/mods";
 import {adjustedBeatLength, circleSizeScale} from "../../core/scaling";
@@ -160,6 +160,8 @@ export function prepareOsuBeatmap(beatmap: BeatmapData, mods: ResolvedMods): Osu
                         ticks++;
                     else if (mKind === MilestoneKind.Repeat)
                         repEvents++;
+
+                    assertNestedLimit(largeTickCount + ticks + repEvents);
                 }
             );
 
