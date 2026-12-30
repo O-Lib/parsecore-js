@@ -1,6 +1,6 @@
 name: 🎯 PP / Star Rating Mismatch
 description: parsecore-js computes a different pp or star rating than expected
-labels: ["Type: Bug", "Scope: PP", "Status: Needs Triage"]
+labels: [ "Type: Bug", "Scope: PP", "Status: Needs Triage" ]
 body:
   - type: markdown
     attributes:
@@ -61,31 +61,17 @@ body:
       label: Your parsecore-js call
       render: ts
       placeholder: |
-        import {
-          BeatmapDecoder,
-          HitResult,
-          OsuDifficultyCalculator,
-          OsuPerformanceCalculator,
-          ScoreInfo,
-          WorkingBeatmap,
-        } from "parsecore-js";
+        import {Difficulty, Performance} from "parsecore-js";
+        import {readBeatmapFile} from "parsecore-js/node";
 
-        const decoded = await BeatmapDecoder.fromPath("map.osu");
-        const working = new WorkingBeatmap(decoded);
-        const difficulty = new OsuDifficultyCalculator(working).calculate();
-        const score = new ScoreInfo(
-          decoded.beatmapInfo,
-          [],
-          277,
-          1,
-          undefined,
-          new Map([
-            [HitResult.Great, 194],
-            [HitResult.SliderTailHit, 68],
-            [HitResult.LargeTickHit, 15],
-          ]),
-        );
-        const result = new OsuPerformanceCalculator().calculate(score, difficulty);
+        const beatmap = await readBeatmapFile("map.osu", "fast");
+        const difficulty = new Difficulty({mods: "HDDT"}).calculate(beatmap);
+        const result = new Performance(difficulty).calculate({
+          maxCombo: 277,
+          n300: 194,
+          sliderTailHits: 68,
+          largeTickHits: 15,
+        });
     validations:
       required: true
   - type: input

@@ -10,7 +10,7 @@
 
 This project follows a [Code of Conduct](CODE_OF_CONDUCT.md). By participating,
 you agree to uphold it. Report unacceptable behaviour to
-[conduct@olib.dev](mailto:conduct@olib.dev).
+[conduct@o-lib.dev](mailto:conduct@o-lib.dev).
 
 ### The one rule that matters
 

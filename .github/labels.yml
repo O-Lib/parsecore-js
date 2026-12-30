@@ -50,7 +50,7 @@
 
 - name: "Scope: Rulesets"
   color: "5319e7"
-  description: "Relates to rulesets outside mods and difficulty"
+  description: "Relates to a game mode outside mods and pp"
 
 - name: "Scope: Scoring"
   color: "006b75"
@@ -62,11 +62,7 @@
 
 - name: "Scope: Packaging"
   color: "fbca04"
-  description: "Relates to package.json, build, or release"
-
-- name: "Scope: Typing"
-  color: "1d76db"
-  description: "Relates to TypeScript types or tsc compliance"
+  description: "Relates to Cargo.toml, build, or release"
 
 # Priority
 - name: "Priority: Critical"
@@ -205,10 +201,6 @@
 - name: "Review: Needs Docs"
   color: "0075ca"
   description: "Missing or incomplete documentation"
-
-- name: "Review: Needs Types"
-  color: "1d76db"
-  description: "Missing TypeScript types or tsc errors"
 
 - name: "Review: Security Concern"
   color: "b60205"

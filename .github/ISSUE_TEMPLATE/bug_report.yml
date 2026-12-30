@@ -22,9 +22,9 @@ body:
       description: The smallest code snippet that reproduces the issue. Attach the `.osu` file (zip it) or give the beatmap ID.
       render: ts
       placeholder: |
-        import { BeatmapDecoder } from "parsecore-js";
+        import { readBeatmapFile } from "parsecore-js/node";
 
-        const beatmap = await BeatmapDecoder.fromPath("map.osu");
+        const beatmap = await readBeatmapFile("map.osu", "fast");
     validations:
       required: true
   - type: textarea

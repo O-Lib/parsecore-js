@@ -1,355 +1,210 @@
-//MIT License
-//
-// Copyright (c) 2026-Present O!Lib
-//
-// Permission is hereby granted, free of charge, to any person obtaining a copy
-// of this software and associated documentation files (the "Software"), to deal
-// in the Software without restriction, including without limitation the rights
-// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-// copies of the Software, and to permit persons to whom the Software is
-// furnished to do so, subject to the following conditions:
-//
-// The above copyright notice and this permission notice shall be included in all
-// copies or substantial portions of the Software.
-//
-// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-// SOFTWARE.
-
 import {readFileSync} from "node:fs";
 import {basename} from "node:path";
 import {describe, expect, it} from "vitest";
-import {BeatmapDecoder, BeatmapEncoder} from "../src";
-import {LegacyControlPointInfo} from "../src/Parse/Sections/ControlPointInfo";
-import {DifficultyControlPoint} from "../src/Parse/Sections/ControlPoints/DifficultyControlPoint";
-import {EffectControlPoint} from "../src/Parse/Sections/ControlPoints/EffectControlPoint";
-import {TimingControlPoint} from "../src/Parse/Sections/ControlPoints/TimingControlPoint";
-import {ConvertCircle, ConvertSlider, ConvertSpinner} from "../src/Ruleset/Objects/ConvertHitObject";
-import {approximate, beatmapFiles} from "./TestUtils";
+import {Beatmap, CurveType, Difficulty, SoundFlag} from "../src";
+import {beatmapFiles, loadBeatmap} from "./TestUtils";
 
 const files = beatmapFiles();
 
-describe("Decoder", () => {
-    function rawHitObjectLines(path: string): string[] {
-        const lines = readFileSync(path, "utf-8")
-            .replace(/^\uFEFF/, "").split(/\r\n|\r|\n/);
+function rawHitObjectLines(path: string): string[] {
+    const lines = readFileSync(path, "utf-8")
+        .replace(/^\uFEFF/, "")
+        .split(/\r\n|\r|\n/);
 
-        const start = lines.findIndex(l => l.trim() === "[HitObjects]");
-        if (start === -1)
-            return [];
+    const start = lines.findIndex(l => l.trim() === "[HitObjects]");
+    if (start === -1)
+        return [];
 
-        return lines.slice(start + 1)
-            .filter(l => l.trim() !== "" && !l.trimStart().startsWith("//"));
-    }
+    return lines.slice(start + 1).filter(l => l.trim() !== "" && !l.trimStart().startsWith("//"));
+}
 
-    it("Existing test beatmaps", () => {
-        expect(files.length, "no test beatmaps found.").toBeGreaterThan(0);
-    });
+describe("Parser & Encoder", () => {
+    describe("Decoder", () => {
+        it("discovers test beatmap fixtures", () => {
+            expect(files.length).toBeGreaterThan(0);
+        });
 
-    it.each(files.map(f => [basename(f), f]))(
-        "%s decodes", async (name, path) => {
-            const beatmap = await BeatmapDecoder.fromPath(path);
-            expect(beatmap.hitObjects.length, `${name} decoded to no hit objects.`).toBeGreaterThan(0);
-        }
-    );
+        it.each(files.map(f => [basename(f), f]))(
+            "%s decodes cleanly in fast mode and preserves object count & time order",
+            (name, path) => {
+                const raw = readFileSync(path, "utf-8");
+                const beatmap = new Beatmap(raw, "fast");
 
-    it.each(files.map(f => [basename(f), f]))(
-        " %s Hit object length matches file", async (_name, path) => {
-            const beatmap = await BeatmapDecoder.fromPath(path);
-            expect(beatmap.hitObjects.length).toBe(rawHitObjectLines(path).length);
-        }
-    );
+                expect(beatmap.detail).toBe("fast");
+                expect(beatmap.objects.length, `${name} decoded to no objects`).toBe(
+                    rawHitObjectLines(path).length
+                );
 
-    it.each(files.map(f => [basename(f), f]))(
-        "%s hit objects are time ordered", async (name, path) => {
-            const beatmap = await BeatmapDecoder.fromPath(path);
-            const times = beatmap.hitObjects.map(h => h.startTime);
-
-            expect(times, name).toEqual([...times].sort((a, b) => a - b));
-        }
-    );
-
-    it("Approach rate falls back to overall difficulty", () => {
-        const beatmap = BeatmapDecoder.fromText(
-            [
-                "osu file format v14",
-                "[Difficulty]",
-                "OverallDifficulty:7",
-                "[HitObjects]",
-                "256,192,1000,1,0"
-            ].join("\n")
-        );
-        expect(beatmap.beatmapInfo.difficulty.approachRate).toBe(7);
-    });
-
-    it("Explicit approach rate is kept", () => {
-        const beatmap = BeatmapDecoder.fromText(
-            [
-                "osu file format v14",
-                "[Difficulty]",
-                "ApproachRate:9",
-                "OverallDifficulty:7",
-                "[HitObjects]",
-                "256,192,1000,1,0"
-            ].join("\n")
-        );
-        expect(beatmap.beatmapInfo.difficulty.approachRate).toBe(9);
-    });
-
-    it("Early format applies timing offset", () => {
-        const beatmap = BeatmapDecoder.fromText(
-            "osu file format v4\n[HitObjects]\n256,192,1000,1,0"
-        );
-        expect(beatmap.hitObjects[0].startTime).toBe(1024);
-    });
-
-    it("Modern format applies no offset", () => {
-        const beatmap = BeatmapDecoder.fromText(
-            "osu file format v14\n[HitObjects]\n256,192,1000,1,0"
-        );
-        expect(beatmap.hitObjects[0].startTime).toBe(1000);
-    });
-
-    it("Spinner is not swallowed by combo offset", () => {
-        const beatmap = BeatmapDecoder.fromText(
-            "osu file format v14\n[HitObjects]\n256,192,27390,12,6,29168"
+                for (let i = 1; i < beatmap.objects.length; i++)
+                    expect(beatmap.objects[i].startTime).toBeGreaterThanOrEqual(
+                        beatmap.objects[i - 1].startTime
+                    );
+            }
         );
 
-        expect(beatmap.hitObjects.length).toBe(1);
-        expect(beatmap.hitObjects[0]).toBeInstanceOf(ConvertSpinner);
-        expect(beatmap.hitObjects[0].getEndTime()).toBe(29168);
+        it("skips metadata, editor, and palette in fast mode and populates them in full mode", () => {
+            const name = "Kotera Kanako - Ashita e no Kodou (Spring Roll) [Insane].osu";
+            const fast = loadBeatmap(name, "fast");
+            const full = loadBeatmap(name, "full");
+
+            expect(fast.metadata).toBeUndefined();
+            expect(fast.editor).toBeUndefined();
+            expect(fast.palette).toBeUndefined();
+
+            expect(full.metadata?.title).toBe("Ashita e no Kodou");
+            expect(full.metadata?.artist).toBe("Kotera Kanako");
+            expect(full.metadata?.creator).toBe("Spring Roll");
+            expect(full.metadata?.version).toBe("Insane");
+            expect(full.objects.length).toBe(fast.objects.length);
+        });
+
+        it("falls back ApproachRate to OverallDifficulty when omitted", () => {
+            const beatmap = new Beatmap(
+                [
+                    "osu file format v14",
+                    "[Difficulty]",
+                    "OverallDifficulty:7",
+                    "[HitObjects]",
+                    "256,192,1000,1,0"
+                ].join("\n"),
+                "fast"
+            );
+
+            expect(beatmap.difficulty.ar).toBe(7);
+        });
+
+        it("keeps explicit ApproachRate when specified", () => {
+            const beatmap = new Beatmap(
+                [
+                    "osu file format v14",
+                    "[Difficulty]",
+                    "ApproachRate:9",
+                    "OverallDifficulty:7",
+                    "[HitObjects]",
+                    "256,192,1000,1,0"
+                ].join("\n"),
+                "fast"
+            );
+
+            expect(beatmap.difficulty.ar).toBe(9);
+        });
+
+        it("applies +24 ms timing offset for early format versions (< v5)", () => {
+            const early = new Beatmap("osu file format v4\n[HitObjects]\n256,192,1000,1,0", "fast");
+            const modern = new Beatmap(
+                "osu file format v14\n[HitObjects]\n256,192,1000,1,0",
+                "fast"
+            );
+
+            expect(early.formatVersion).toBe(4);
+            expect(early.objects[0].startTime).toBe(1024);
+            expect(modern.objects[0].startTime).toBe(1000);
+        });
+
+        it("parses circles, sliders, spinners, and mania holds with sound flags", () => {
+            const beatmap = new Beatmap(
+                [
+                    "osu file format v14",
+                    "[General]",
+                    "Mode: 0",
+                    "[TimingPoints]",
+                    "0,500,4,2,0,60,1,0",
+                    "[HitObjects]",
+                    "100,100,1000,1,2",
+                    "200,150,2000,2,4,L|300:150,2,100,2|8|4,0:0|0:0|0:0",
+                    "256,192,4000,12,6,5500",
+                    "64,192,6000,128,8,7200:0:0:0:0:"
+                ].join("\n"),
+                "fast"
+            );
+
+            expect(beatmap.objects).toHaveLength(4);
+
+            const circle = beatmap.objects[0];
+            expect(circle.kind).toBe("circle");
+            expect(circle.soundFlags).toBe(SoundFlag.Whistle);
+
+            const slider = beatmap.objects[1];
+            expect(slider.kind).toBe("slider");
+            if (slider.kind === "slider") {
+                expect(slider.repeats).toBe(1);
+                expect(slider.expectedDistance).toBe(100);
+                expect(slider.anchors[0].curve).toBe(CurveType.Linear);
+                expect(slider.nodeSoundFlags).toEqual([2, 8, 4]);
+            }
+
+            const spinner = beatmap.objects[2];
+            expect(spinner.kind).toBe("spinner");
+            if (spinner.kind === "spinner")
+                expect(spinner.endTime).toBe(5500);
+
+            const hold = beatmap.objects[3];
+            expect(hold.kind).toBe("hold");
+            if (hold.kind === "hold")
+                expect(hold.endTime).toBe(7200);
+        });
+
+        it("parses break periods and timing/effect points", () => {
+            const beatmap = new Beatmap(
+                [
+                    "osu file format v14",
+                    "[Events]",
+                    "0,0,\"bg.jpg\",0,0",
+                    "2,10000,15000",
+                    "[TimingPoints]",
+                    "0,500,4,1,0,100,1,0",
+                    "5000,-50,4,2,1,80,0,1",
+                    "[HitObjects]",
+                    "256,192,1000,1,0"
+                ].join("\n"),
+                "full"
+            );
+
+            expect(beatmap.metadata?.backgroundFile).toBe("bg.jpg");
+            expect(beatmap.breaks).toEqual([{startTime: 10000, endTime: 15000}]);
+            expect(beatmap.timing.beatLengths[0]).toBe(500);
+            expect(beatmap.timing.velocityMultipliers[1]).toBeCloseTo(2, 10);
+            expect(beatmap.timing.kiaiFlags[1]).toBe(1);
+        });
+
+        it("accepts UTF-8 Uint8Array input", () => {
+            const bytes = new TextEncoder().encode(
+                "osu file format v14\n[General]\nMode: 1\n[HitObjects]\n256,192,1000,1,0"
+            );
+            const beatmap = new Beatmap(bytes, "fast");
+
+            expect(beatmap.mode).toBe("taiko");
+            expect(beatmap.objects).toHaveLength(1);
+        });
     });
 
-    it("Slider uses declared length", () => {
-        const beatmap = BeatmapDecoder.fromText(
-            [
-                "osu file format v14",
-                "[Difficulty]\nSliderMultiplier:1.4",
-                "[TimingPoints]\n0,500,4,2,0,60,1,0",
-                "[HitObjects]\n0,0,1000,2,0,L|100:0,1,70"
-            ].join("\n")
+    describe("Encoder", () => {
+        const roundTripMaps = [
+            "Kotera Kanako - Ashita e no Kodou (Spring Roll) [Insane].osu",
+            "wa. vs celas - Vajuranda (Lundlerol) [Oni].osu",
+            "Kraster - Remember History (Short Ver.) (Serval) [CTB Lunatic].osu",
+            "nayuta - Toki wo Kizamu Uta (Hanyuu) [7K MX].osu"
+        ];
+
+        it.each(roundTripMaps)(
+            "%s round-trips through encode() -> Beatmap with identical difficulty & combo",
+            name => {
+                const full = loadBeatmap(name, "full");
+                const encoded = full.encode();
+
+                expect(encoded.startsWith("osu file format v128")).toBe(true);
+
+                const reparsed = new Beatmap(encoded, "full");
+                expect(reparsed.mode).toBe(full.mode);
+                expect(reparsed.objects.length).toBe(full.objects.length);
+                expect(reparsed.metadata?.title).toBe(full.metadata?.title);
+                expect(reparsed.metadata?.backgroundFile).toBe(full.metadata?.backgroundFile);
+
+                const origDiff = new Difficulty().calculate(full);
+                const reDiff = new Difficulty().calculate(reparsed);
+                expect(reDiff.maxCombo).toBe(origDiff.maxCombo);
+                expect(reDiff.starRating).toBe(origDiff.starRating);
+            }
         );
-        const slider = beatmap.hitObjects[0] as ConvertSlider;
-
-        expect(slider).toBeInstanceOf(ConvertSlider);
-        expect(slider.path.distance).toEqual(approximate(70));
-    });
-
-    it("Hit circle position is read", () => {
-        const beatmap = BeatmapDecoder.fromText(
-            "osu file format v14\n[HitObjects]\n123,45,1000,1,0\n"
-        );
-        const circle = beatmap.hitObjects[0] as ConvertCircle;
-
-        expect(circle).toBeInstanceOf(ConvertCircle);
-        expect([circle.x, circle.y]).toEqual([123, 45]);
-    });
-
-    it("Breaks are read", () => {
-        const beatmap = BeatmapDecoder.fromText(
-            "osu file format v14\n[Events]\n2,1000,2000\n[HitObjects]\n0,0,1,1,0\n"
-        );
-
-        expect(beatmap.breaks.length).toBe(1);
-        expect(beatmap.breaks[0].duration).toBe(1000);
-    });
-
-    it("TimingPoint lookup returns active point", () => {
-        const tp1 = new TimingControlPoint();
-        tp1.beatLength = 500;
-
-        const tp2 = new TimingControlPoint();
-        tp2.beatLength = 250;
-
-        const legacyCP = new LegacyControlPointInfo();
-        legacyCP.add(0, tp1);
-        legacyCP.add(1000, tp2);
-
-        expect(legacyCP.timingPointAt(0).bpm).toBe(120);
-        expect(legacyCP.timingPointAt(999).bpm).toBe(120);
-        expect(legacyCP.timingPointAt(1000).bpm).toBe(240);
-        expect(legacyCP.timingPointAt(5000).bpm).toBe(240);
-    });
-
-    it("Lookup before first point falls back to it", () => {
-        const timingPoint = new TimingControlPoint();
-        timingPoint.beatLength = 500;
-
-        const legacyCP = new LegacyControlPointInfo();
-        legacyCP.add(1000, timingPoint);
-
-        expect(legacyCP.timingPointAt(0).bpm).toBe(120);
-    });
-
-    it("Redundant points are dropped", () => {
-        const difficultyPoint = new DifficultyControlPoint();
-        difficultyPoint.sliderVelocity = 2;
-
-        const difficultyPoint2 = new DifficultyControlPoint();
-        difficultyPoint2.sliderVelocity = 2;
-
-        const legacyCP = new LegacyControlPointInfo();
-
-        expect(legacyCP.add(0, difficultyPoint)).toBeTruthy();
-        expect(legacyCP.add(100, difficultyPoint2)).toBeFalsy();
-        expect(legacyCP.difficultyPoints.length).toBe(1);
-    });
-
-    it("TimingPoints are never redundant", () => {
-        const timingPoint = new TimingControlPoint();
-        timingPoint.beatLength = 500;
-
-        const timingPoint2 = new TimingControlPoint();
-        timingPoint2.beatLength = 500;
-
-        const legacyCP = new LegacyControlPointInfo();
-        legacyCP.add(0, timingPoint);
-        legacyCP.add(1000, timingPoint2);
-
-        expect(legacyCP.timingPoints.length).toBe(2);
-        expect(legacyCP.timingPoints.map(tp => tp.time)).toEqual([0, 1000]);
-    });
-
-    it("Effect point defaults outside range", () => {
-        const effectPoint = new EffectControlPoint();
-        effectPoint.kiaiMode = true;
-
-        const legacyCP = new LegacyControlPointInfo();
-        legacyCP.add(500, effectPoint);
-
-        expect(legacyCP.effectPointAt(0).kiaiMode).toBeFalsy();
-        expect(legacyCP.effectPointAt(500).kiaiMode).toBeTruthy();
-    });
-
-    it("Beat length is clamped", () => {
-        const tp1 = new TimingControlPoint();
-        tp1.beatLength = 1e9;
-
-        const tp2 = new TimingControlPoint();
-        tp2.beatLength = 0;
-
-        expect(tp1.beatLength).toBe(60000);
-        expect(tp2.beatLength).toBe(6);
-    });
-});
-
-describe("Encoder", () => {
-    const golden_sections = [
-        {
-            name: "Kenji Ninuma - DISCOPRINCE (peppy) [Normal].osu",
-            section: "[TimingPoints]",
-            expected: ["142,500.004999999999,4,1,0,100,1,0"]
-        },
-        {
-            name: "Shuhei Kita - Soul Phrase (HakuNoKaemi) [Orpheus Telos].osu",
-            section: "[TimingPoints]",
-            expected: [
-                "635,-100,4,0,2,60,0,0",
-                "1317,340.909090909091,4,1,2,60,1,0",
-                "5834,-100,4,1,0,60,0,0",
-            ]
-        }
-    ];
-
-    async function encode(path: string): Promise<string> {
-        return new BeatmapEncoder(await BeatmapDecoder.fromPath(path)).encodeToString();
-    }
-
-    function getSection(text: string, name: string): string[] {
-        const lines = text.replace(/\r\n/g, "\n").split("\n");
-        const index = lines.indexOf(name);
-
-        if (index === -1)
-            throw new Error(`Section ${name} not found.`);
-
-        const start = index + 1;
-
-        let end = lines.findIndex(
-            (line, i) => i >= start && line.startsWith("[")
-        );
-        if (end === -1)
-            end = lines.length;
-
-        return lines.slice(start, end).filter(line => line.length > 0);
-    }
-
-    it("The format version is the one osu writes", async () => {
-        const text = await encode(files[0]);
-        expect(text.startsWith(`osu file format v${BeatmapEncoder.FIRST_LAZER_VERSION}`)).toBeTruthy();
-    });
-
-    it("Lines end the way osu ends them", async () => {
-        const text = await encode(files[0]);
-
-        expect(text).toContain("\r\n");
-        expect(text.replace(/\r\n/g, "")).not.toContain("\n");
-    });
-
-    it("Every section is written", async () => {
-        const text = await encode(files[0]);
-        const position = [
-            "[General]",
-            "[Editor]",
-            "[Metadata]",
-            "[Difficulty]",
-            "[Events]",
-            "[TimingPoints]",
-            "[HitObjects]",
-        ].map(name => text.indexOf(name));
-
-        for (const pos of position) {
-            expect(pos).toBeGreaterThan(0);
-        }
-
-        expect(position).toEqual([...position].sort((a, b) => a - b));
-    });
-
-    it("A single precision setting is not written out in full", async () => {
-        const path = files.filter(f => basename(f).startsWith("Kenji Ninuma - DISCOPRINCE"))[0];
-
-        expect(await encode(path)).toContain("StackLeniency: 0.7\r\n");
-        expect(await encode(path)).not.toContain("0.699999988079071");
-    });
-
-    it.each(golden_sections)(
-        "$name - section matches osu", async ({name, section, expected}) => {
-            const path = files.filter(f => basename(f) === name)[0];
-            const lines = getSection(await encode(path), section);
-
-            for (const wanted of expected)
-                expect(lines).toContain(wanted);
-        }
-    );
-
-    it("A red and an inherited line on one millisecond collapse", async () => {
-        const path = files.filter(f => basename(f).startsWith("Shuhei Kita - Soul Phrase"))[0];
-        const decoded = await BeatmapDecoder.fromPath(path);
-        const legacyCP = decoded.controlPoints as LegacyControlPointInfo;
-        const time1317 = legacyCP.samplePoints.filter(s => s.time === 1317);
-
-        expect(time1317.length).toBe(1);
-        expect(time1317[0].sampleBank).toBe("normal");
-        expect(time1317[0].sampleVolume).toBe(60);
-    });
-
-    it("A beatmap survives a round trip", async () => {
-        const path = files.filter(f => basename(f).startsWith("Kenji Ninuma - DISCOPRINCE"))[0];
-        const once = await encode(path);
-        const twice = new BeatmapEncoder(BeatmapDecoder.fromText(once)).encodeToString();
-
-        expect(once).toEqual(twice);
-    });
-
-    it("A beatmap of no legacy ruleset is refused", () => {
-        const decoded = BeatmapDecoder.fromText(
-            "osu file format v14\n[General]\nMode: 0\n[HitObjects]\n"
-        );
-        decoded.beatmapInfo.ruleset.ID = 4;
-
-        expect(() => new BeatmapEncoder(decoded)).toThrow();
     });
 });

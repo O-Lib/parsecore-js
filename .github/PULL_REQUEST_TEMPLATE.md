@@ -51,6 +51,7 @@ first place, so a wrong change to both would still look green.
 npm test
 npm run lint
 npm run typecheck
+npm run clean_check
 ```
 
 <!-- Paste anything worth seeing, such as a before-and-after value. -->
@@ -70,5 +71,5 @@ N/A
 - [ ] No value the library already gets right has moved, or the change is the point and is evidenced above
 - [ ] Precision and ordering details left intact (`Math.fround` / `f32` narrowing, whole-number exponents, integer truncation, draw order)
 - [ ] Tests added or updated
-- [ ] `npm test`, `npm run lint`, and `npm run typecheck` are clean
+- [ ] `npm test`, `npm run lint`, `npm run typecheck`, and `npm run clean_check` are clean
 - [ ] Documentation updated where it says something different now

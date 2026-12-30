@@ -2,52 +2,53 @@ name: Coverage
 
 on:
   push:
-    branches: [master]
-    paths:
+    branches: [ master ]
+    paths: &code
       - 'src/**'
       - 'tests/**'
-      - 'beatmaps/**'
-      - 'vitest.config.ts'
       - '.github/workflows/coverage.yml'
   pull_request:
-    branches: [master]
-    paths:
-      - 'src/**'
-      - 'tests/**'
-      - 'beatmaps/**'
-      - 'vitest.config.ts'
-      - '.github/workflows/coverage.yml'
+    paths: *code
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
 jobs:
   coverage:
-    name: Vitest + Codecov
+    name: llvm-cov + codecov
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
-          node-version: '22'
-          cache: 'npm'
+          components: llvm-tools-preview
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Cache the build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        with:
+          tool: cargo-llvm-cov
 
       - name: Run tests with coverage
-        run: npx vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text
+        run: cargo llvm-cov --locked --tests --lcov --output-path lcov.info
 
+      # Pull requests from forks don't get the token, and that is no reason to fail.
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v5
+        uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./coverage/lcov.info
-          fail_ci_if_error: true
+          files: ./lcov.info
+          fail_ci_if_error: false
