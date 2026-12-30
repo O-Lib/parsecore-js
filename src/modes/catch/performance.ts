@@ -49,9 +49,9 @@ export function calculateCatchPerformance(
     const mods = resolveMods(attrs.mods, "catch");
 
     // 1. Resolve hit/miss counts, deriving omitted hit counts from beatmap totals.
-    let misses = score?.misses ?? 0;
-    let dropletMisses = score?.dropletMisses ?? 0;
-    const tinyDropletMisses = score?.tinyDropletMisses ?? 0;
+    let misses = Math.max(0, score?.misses ?? 0);
+    let dropletMisses = Math.max(0, score?.dropletMisses ?? 0);
+    const tinyDropletMisses = Math.max(0, score?.tinyDropletMisses ?? 0);
 
     let fruits = score?.fruits ?? Math.max(0, attrs.fruitCount - misses);
     let droplets = score?.droplets ?? Math.max(0, attrs.dropletCount - dropletMisses);
