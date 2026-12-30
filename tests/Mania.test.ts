@@ -100,6 +100,31 @@ describe(`osu!mania (vs osu! C# ${golden.osuBuild})`, () => {
             expect(ez.pp).toEqual(approximate(all320.pp * 0.5));
         });
 
+        it("keeps notes at the end of the int32 range in order", () => {
+            const build = (version: number, mode: number, objects: string[]) => new Beatmap([
+                `osu file format v${version}`,
+                `[General]\nMode: ${mode}`,
+                "[Difficulty]\nHPDrainRate:5\nCircleSize:4\nApproachRate:5\nOverallDifficulty:5\nSliderMultiplier:1.4\nSliderTickRate:1",
+                "[TimingPoints]\n0,500,4,2,0,60,1,0",
+                "[HitObjects]",
+                ...objects
+            ].join("\n"), "fast");
+
+            // Versions before 5 move every note by 24 ms, which puts the last one past the limit.
+            const notes = ["416,272,2590,1,0", "224,272,2147483647,5,0"];
+            for (const mode of [0, 3]) {
+                const early = new Difficulty({mode: "mania"}).calculate(build(4, mode, notes));
+                const current = new Difficulty({mode: "mania"}).calculate(build(14, mode, notes));
+                expect(early.starRating).toBeGreaterThan(0);
+                expect(early.starRating).toEqual(approximate(current.starRating));
+            }
+
+            const slider = build(14, 0, ["416,272,2590,1,0", "0,0,2147483147,2,0,L|100:0,4,100"]);
+            const converted = new Difficulty({mode: "mania"}).calculate(slider);
+            expect(Number.isFinite(converted.starRating)).toBe(true);
+            expect(converted.maxCombo).toBeGreaterThan(0);
+        });
+
         it("ignores key mods and DS on native mania beatmaps", () => {
             const map = loadBeatmap("fripSide - only my railgun (TV Size) (DJPop) [4K NM].osu");
             const diff = new Difficulty({mode: "mania", mods: "7KDS"}).calculate(map);
