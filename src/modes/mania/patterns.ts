@@ -22,7 +22,7 @@
 //
 
 import {getSliderCurve} from "../../core/curve/slider-curve";
-import {bankersRound, clamp, distance} from "../../core/math";
+import {bankersRound, clamp, distance, toInt32} from "../../core/math";
 import {nextFloat, nextIntRange, type XorshiftState} from "../../core/prng";
 import {adjustedBeatLength} from "../../core/scaling";
 import {beatLengthAt, isKiaiAt} from "../../core/search";
@@ -282,13 +282,14 @@ export function emitSliderPattern(
     const rawBeatLength = beatLengthAt(timing, obj.startTime);
     const beatLength = adjustedBeatLength(obj.sliderVelocity, rawBeatLength, "mania");
     const spanCount = obj.repeats + 1;
-    const startTime = bankersRound(obj.startTime) | 0;
+    const startTime = toInt32(bankersRound(obj.startTime));
     const dist = obj.expectedDistance ?? 0;
-    const endTime =
+    const endTime = toInt32(
         Math.floor(
             startTime +
             (dist * beatLength * spanCount * 0.01) / ctx.beatmap.difficulty.sliderMultiplier
-        ) | 0;
+        )
+    );
     const segmentDuration = ((endTime - startTime) / spanCount) | 0;
 
     const draft = createDraft();
@@ -359,7 +360,7 @@ export function emitSliderPattern(
         const endDraft = createDraft();
 
         for (let i = 0; i < draft.len; i++) {
-            if (endTime !== (bankersRound(draft.ends[i]) | 0)) {
+            if (endTime !== toInt32(bankersRound(draft.ends[i]))) {
                 ctx.out.columns.push(draft.cols[i]);
                 ctx.out.startTimes.push(draft.starts[i]);
                 ctx.out.endTimes.push(draft.ends[i]);
@@ -383,7 +384,7 @@ export function emitSliderPattern(
  * @param obj - Source spinner object.
  */
 export function emitSpinnerPattern(ctx: ManiaConverterContext, obj: SpinnerObject): void {
-    const endTime = obj.endTime | 0;
+    const endTime = toInt32(obj.endTime);
     const forceNotStack = ctx.prev.colCount !== ctx.totalColumns;
     const isHold = endTime - obj.startTime >= 100 ? 1 : 0;
 
