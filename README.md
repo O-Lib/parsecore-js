@@ -9,33 +9,43 @@
 [![Node.js](https://img.shields.io/node/v/parsecore-js?style=for-the-badge&color=blue)](https://www.npmjs.com/package/parsecore-js)
 [![License](https://img.shields.io/github/license/O-Lib/parsecore-js?style=for-the-badge&color=green)](LICENSE)
 [![Docs](https://img.shields.io/badge/docs-docusaurus-61dafb?style=for-the-badge&logo=docusaurus)](https://parsercore.js-docs.com)
+[![CI](https://img.shields.io/github/actions/workflow/status/O-Lib/parsecore-js/ci.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=tests)](https://github.com/O-Lib/parsecore-js/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/discord/1499516844711608350?style=for-the-badge&logo=discord&label=discord&color=5865F2)](https://discord.gg/9p7whE7QxQ)
 
 </div>
 
-## Features
+### Overview
 
-- **All 4 rulesets + converts**: `osu!standard`, `osu!taiko`, `osu!catch`, and `osu!mania` (native and cross-mode
-  conversions).
-- **Exact parity with `osu!` C# (`2026.1204.0`)**: validated across 437 official reference cases covering SS and
-  imperfect scores, Classic (`CL`) legacy score miss estimation, Difficulty Adjust (`DA`), custom clock rates (`DT`/`HT`
-  `speedChange`), and key/dual-stage mods (`1K`–`10K`, `DS`).
-- **Fast, data-oriented engine**: flat TypedArrays, zero-allocation hot loops, cached slider curves, and `"fast"` vs
-  `"full"` beatmap parsing.
-- **Rich analysis API**: star rating, performance points (`pp`), strain graphs (`strains`), step-by-step gradual
-  calculation (`gradual` / `gradualPerformance`), `ifFC` simulation, and `.osu` `v128` encoding.
-- **Runtime-agnostic & zero dependencies**: works in Browsers, Cloudflare Workers, Bun, Deno, and Node.js (with Node.js
-  filesystem helpers isolated in `parsecore-js/node`).
+ParseCore-JS reads and writes `.osu` beatmaps and calculates star ratings and performance points for all four game
+modes: osu!, taiko, catch and mania, including converts and mods.
 
-## Installation
+It runs in browsers, Cloudflare Workers, Bun, Deno and Node.js. You give it the text of a map, and a few lines later you
+have the stars and the pp. The values are the ones the game awards, and we [checked them](#accuracy) against it.
+
+ParseCore also exists [for Rust](https://github.com/O-Lib/parsecore-rust) and
+[for Python](https://github.com/O-Lib/parsecore).
+
+### Features
+
+* Get stars and pp in all four modes. osu! maps work in the other modes too.
+* Use mods with their settings: `DT` at 1.2x, your own AR and CS with `DA`, or `4K` with two stages in mania.
+* Show pp while someone is playing, or draw a graph of how hard a map is.
+* Find out what a score would be worth without its misses.
+* Rate scores from before lazer. ParseCore uses their points to work out how often the combo broke.
+* Save a map in the newest `.osu` format, v128.
+* Most maps take one to three milliseconds. ParseCore is about 11,500 lines of TypeScript with no dependencies.
+
+### Installation
+
+ParseCore needs Node.js 22 or newer if you run it in Node.
 
 ```bash
 npm install parsecore-js
 ```
 
-## Quick Start
+It comes with types, and works with both `import` and `require`.
 
-### Browser, Workers, Bun, Deno, or Node.js
+### Quick start
 
 ```ts
 import {Beatmap, Difficulty, Performance} from "parsecore-js";
@@ -58,7 +68,14 @@ const score = performance.calculate({
 console.log(difficulty.starRating, ss.pp, score.pp);
 ```
 
-### Reading files in Node.js (`parsecore-js/node`)
+You only need to work out the difficulty once, then you can rate as many scores with it as you like. Leave out the score
+to get the pp for a perfect play.
+
+In osu! you can also pass the accuracy yourself. It goes from 0 to 1, so 98.5% is `0.985`.
+
+#### Reading files in Node.js
+
+Everything that touches your disk is in `parsecore-js/node`, so the rest also works in a browser:
 
 ```ts
 import {Difficulty, Performance} from "parsecore-js";
@@ -73,9 +90,9 @@ const performance = new Performance(difficulty).calculate();
 console.log(performance.pp);
 ```
 
-## Mods
+#### Mods
 
-`mods` accepts an acronym string, a legacy bitmask number, or an array of acronyms / `ModSpec` objects:
+`mods` takes letters, the number from an old score, or a list if you want to change settings:
 
 ```ts
 // Acronym string
@@ -111,7 +128,10 @@ new Difficulty({
 new Difficulty({mode: "mania", mods: "4KDS"});
 ```
 
-## Mode Conversion, Strains, Gradual & `ifFC`
+Speeds outside the range the game allows are moved to its edge: 1.01 to 2 for `DT` and `NC`, 0.5 to 0.99 for `HT` and
+`DC`. If two mods don't go together, like `DT` and `HT`, you get an error.
+
+#### Other modes, graphs and live pp
 
 ```ts
 // Explicit convert (e.g. osu!standard beatmap played in Taiko)
@@ -133,9 +153,13 @@ const at100th = gradualPerf.nth(99, {n100: 2, misses: 0});
 const ifFc = new Performance(diff).calculate({maxCombo: 450, n100: 6, misses: 3, ifFC: true});
 ```
 
-## Encoding (`.osu` v128)
+`gradual` goes through the map one object at a time, and `nth` skips ahead if you don't need every step. `strains` is
+what you want for a graph. The skills use different scales, so you can't compare an aim bar with a speed bar.
 
-Parse with `"full"` detail to preserve metadata, editor settings, colours, and hit samples when re-encoding:
+#### Saving maps
+
+Read the map with `"full"` first. `"fast"` skips the title, the colours and everything else that pp doesn't need, so they
+would be missing in the new file.
 
 ```ts
 import {Beatmap} from "parsecore-js";
@@ -147,7 +171,71 @@ const osuText = full.encode();
 await writeBeatmapFile("./map-v128.osu", full);
 ```
 
-## Development
+Storyboards are not kept. Maps from before file version 8 can get slightly different stars, because the new format counts
+their slider ticks in another way. In our tests that was 0.001 stars at most.
+
+#### Maps from strangers
+
+A few lines are enough to build a slider with 180 million ticks. ParseCore throws a `RangeError` when a map turns into
+more than 2 million objects, so put a `try` around the calculation if you run a bot or a website. Limit the size of the
+files too.
+
+### Accuracy
+
+We compared ParseCore-JS with the game itself, osu! 2026.1204.0. These are stars, their parts, pp and its parts, for real
+maps with all kinds of mods and scores:
+
+| | Cases | Values | Different |
+|---|---|---|---|
+| osu! | 117 | 3,177 | 0 |
+| taiko | 117 | 1,638 | 0 |
+| catch | 99 | 594 | 0 |
+| mania | 104 | 728 | 0 |
+
+Of these 6,137 values, 5,661 are the same down to the last bit. The others differ somewhere after the 14th digit. The
+biggest difference in pp was 0.0000000000004.
+
+All of this is in `npm test`, so you can check it yourself.
+
+We also broke 51,084 maps on purpose. None of them made ParseCore crash or hang, but nine mania maps got infinite stars.
+The ones we looked at had a note 24 days into the song.
+
+### Speed
+
+These are averages over the 36 maps in `beatmaps/`, compared with our first JavaScript version. We measured them with
+Node.js 24, and the four modes include reading the map:
+
+| | Before | Now | |
+|---|---|---|---|
+| read | 3.25 ms | 0.77 ms | 4.2x |
+| osu! | 24.56 ms | 9.15 ms | 2.7x |
+| taiko | 2.40 ms | 0.79 ms | 3.1x |
+| catch | 2.87 ms | 0.74 ms | 3.9x |
+| mania | 5.19 ms | 1.58 ms | 3.3x |
+
+osu! looks slow here because one of its 14 maps is an hour long.
+
+### Coming from the first version
+
+| Before | Now |
+|---|---|
+| `BeatmapDecoder.fromText(text)` | `new Beatmap(text, "full")` |
+| `BeatmapDecoder.fromPath(path)` | `readBeatmapFile(path, "full")` from `parsecore-js/node` |
+| `new OsuModHidden()`, `new OsuModDoubleTime()` | `"HDDT"` |
+| `WorkingBeatmap`, `OsuDifficultyCalculator` | `new Difficulty({mods}).calculate(beatmap)` |
+| `ScoreInfo`, `HitResult` | an object like `{n100: 5, misses: 2}` |
+| `OsuPerformanceCalculator` | `new Performance(difficulty).calculate(score)` |
+| `BeatmapEncoder` | `beatmap.encode()` |
+
+### What it doesn't do
+
+ParseCore doesn't handle gameplay, skins or anything online. You can pass `WU`, `WD`, `AS`, `RD` and `TP`, but they don't
+change the values, although the game speeds these maps up, slows them down or shuffles them.
+
+### Contributing
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. To report a security issue, see [SECURITY.md](SECURITY.md). These
+are the commands you need:
 
 ```bash
 npm test            # Run all test suites (Vitest)
@@ -157,22 +245,19 @@ npm run clean_check # Unused files/exports check (Knip)
 npm run build       # Build ESM + CJS + type declarations (tsdown)
 ```
 
-### Documentation
-
 Guides and the API reference live at
 [parsecore.js-docs.com](https://parsercore.js-docs.com).
 
-## License
+### Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The formulas and constants come from osu!, see [THIRD_PARTY.md](THIRD_PARTY.md). ParseCore is
+not affiliated with ppy.
 
-Beatmaps under `beatmaps/` belong to their respective mappers and are included
-only so the test suite has something real to check against.
+The maps in `beatmaps/` belong to their mappers. They are only here so that the tests have something real to check.
 
 ### Contributors
 
-Thanks to everyone who has contributed to ParseCore-JS. This list is maintained
-automatically by the ParseCore Bot.
+Thank you to everyone who has helped with ParseCore-JS!
 
 <!-- contributors:start -->
 <table>
