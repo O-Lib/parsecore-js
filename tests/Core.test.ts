@@ -143,6 +143,13 @@ describe("Core", () => {
             expect(customDt.clockRate).toBe(1.25);
             expect(hasMod(customDt, ModFlag.HR)).toBe(true);
 
+            // The game allows 1.01 to 2 for DT and 0.5 to 0.99 for HT.
+            expect(resolveMods([{acronym: "DT", speedChange: 100}], "osu").clockRate).toBe(2);
+            expect(resolveMods([{acronym: "NC", speedChange: -1}], "osu").clockRate).toBe(1.01);
+            expect(resolveMods([{acronym: "HT", speedChange: 1e-9}], "osu").clockRate).toBe(0.5);
+            expect(resolveMods([{acronym: "DC", speedChange: 3}], "osu").clockRate).toBe(0.99);
+            expect(() => resolveMods([{acronym: "DT", speedChange: Number.NaN}], "osu")).toThrow(RangeError);
+
             const legacyBits = resolveMods(8 | 16 | 64, "osu");
             expect(hasMod(legacyBits, ModFlag.HD)).toBe(true);
             expect(hasMod(legacyBits, ModFlag.HR)).toBe(true);
