@@ -69,7 +69,7 @@ export function calculateOsuPerformance(
 
     const countOk = score?.n100 ?? 0;
     const countMeh = score?.n50 ?? 0;
-    let countMiss = score?.misses ?? 0;
+    let countMiss = Math.max(0, score?.misses ?? 0);
     let countGreat = score?.n300 ?? Math.max(0, totalObjects - countOk - countMeh - countMiss);
     let scoreMaxCombo = clamp(score?.maxCombo ?? attrs.maxCombo, 0, attrs.maxCombo);
     let legacyTotalScore = score?.legacyTotalScore;
