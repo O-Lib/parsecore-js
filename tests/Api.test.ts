@@ -147,6 +147,35 @@ describe("Public API (Beatmap, Difficulty, Performance, Node)", () => {
         }
     });
 
+    it("treats negative misses as zero across all 4 modes", () => {
+        for (const map of [osuMap, taikoMap, catchMap, maniaMap]) {
+            const perf = new Performance(new Difficulty().calculate(map));
+            expect(perf.calculate({misses: -3}).pp).toBe(perf.calculate({misses: 0}).pp);
+        }
+    });
+
+    it("rejects or finishes maps that are built to keep a server busy", () => {
+        const build = (object: string) => new Beatmap([
+            "osu file format v14",
+            "[General]",
+            "Mode: 0",
+            "[Difficulty]",
+            "SliderMultiplier:0.4",
+            "SliderTickRate:8",
+            "[TimingPoints]",
+            "0,500,4,2,0,60,1,0",
+            "[HitObjects]",
+            object
+        ].join("\n"), "fast");
+
+        const endlessSlider = build("0,0,0,2,0,L|100:0,9000,100000");
+        expect(() => new Difficulty({mode: "osu"}).calculate(endlessSlider)).toThrow(RangeError);
+        expect(() => new Difficulty({mode: "catch"}).calculate(endlessSlider)).toThrow(RangeError);
+
+        const endlessSpinner = build("256,192,0,12,0,2000000000");
+        expect(new Difficulty({mode: "catch"}).calculate(endlessSpinner).starRating).toBe(0);
+    });
+
     it("accepts BeatmapData directly in Beatmap constructor", () => {
         const wrapped = new Beatmap(osuMap.data, "fast");
         expect(wrapped.data).toBe(osuMap.data);
