@@ -10,6 +10,7 @@ import {
     pow,
     sigmoid,
     smoothstep,
+    toInt32,
     unlerp
 } from "../src/core/math";
 import {applyDifficultyMods, hasMod, ModFlag, resolveMods} from "../src/core/mods";
@@ -113,6 +114,14 @@ describe("Core", () => {
             expect(bankersRound(4.6)).toBe(5);
         });
 
+        it("cuts numbers off to int32 without wrapping around", () => {
+            expect(toInt32(2.9)).toBe(2);
+            expect(toInt32(-2.9)).toBe(-2);
+            expect(toInt32(2147483647)).toBe(2147483647);
+            expect(toInt32(2147483671)).toBe(2147483647);
+            expect(toInt32(-2147483700)).toBe(-2147483648);
+        });
+
         it("evaluates pow, pNorm, clamp, unlerp, smoothstep, sigmoid, erf, and erfInv", () => {
             expect(pow(3, 0)).toBe(1);
             expect(pow(3, 1)).toBe(3);
@@ -142,6 +151,13 @@ describe("Core", () => {
             const customDt = resolveMods([{acronym: "DT", speedChange: 1.25}, "HR"], "osu");
             expect(customDt.clockRate).toBe(1.25);
             expect(hasMod(customDt, ModFlag.HR)).toBe(true);
+
+            // The game allows 1.01 to 2 for DT and 0.5 to 0.99 for HT.
+            expect(resolveMods([{acronym: "DT", speedChange: 100}], "osu").clockRate).toBe(2);
+            expect(resolveMods([{acronym: "NC", speedChange: -1}], "osu").clockRate).toBe(1.01);
+            expect(resolveMods([{acronym: "HT", speedChange: 1e-9}], "osu").clockRate).toBe(0.5);
+            expect(resolveMods([{acronym: "DC", speedChange: 3}], "osu").clockRate).toBe(0.99);
+            expect(() => resolveMods([{acronym: "DT", speedChange: Number.NaN}], "osu")).toThrow(RangeError);
 
             const legacyBits = resolveMods(8 | 16 | 64, "osu");
             expect(hasMod(legacyBits, ModFlag.HD)).toBe(true);

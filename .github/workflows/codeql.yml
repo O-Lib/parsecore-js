@@ -33,7 +33,7 @@ jobs:
       fail-fast: false
       matrix:
         # The library, the bot, and the workflows themselves.
-        language: [ rust, python, actions ]
+        language: [ javascript-typescript, python, actions ]
     steps:
       - uses: actions/checkout@v7
 

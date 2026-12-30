@@ -37,7 +37,7 @@ import {
  * @example
  * ```ts
  * const diff = new Difficulty({mods: "DT"}).calculate(beatmap);
- * const perf = new Performance(diff).calculate({accuracy: 98.5, misses: 1});
+ * const perf = new Performance(diff).calculate({accuracy: 0.985, misses: 1});
  * ```
  */
 export class Performance<D extends DifficultyAttributes = DifficultyAttributes> {

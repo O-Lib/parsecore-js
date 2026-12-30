@@ -27,6 +27,8 @@ import {clamp} from "../math";
 export const TAIL_LENIENCY = -36;
 /** Hard cap on effective slider path length in osu!px to bound tick generation on malformed maps. */
 const MAX_SLIDER_LENGTH = 100000;
+/** Most nested objects a whole beatmap may expand to; far above real maps, but low enough to keep memory bounded. */
+const MAX_NESTED_OBJECTS = 2_000_000;
 
 /**
  * Discriminator for nested events emitted along a slider by {@link visitSliderMilestones}.
@@ -62,6 +64,18 @@ export type MileStoneVisitor = (
     time: number,
     pathProgress: number
 ) => void
+
+/**
+ * Rejects beatmaps that expand to far more nested objects than any real map, such as sliders with thousands
+ * of repeats and thousands of ticks on each of them.
+ *
+ * @param count - Nested objects created for the beatmap so far.
+ * @throws {RangeError} If `count` is above `MAX_NESTED_OBJECTS`.
+ */
+export function assertNestedLimit(count: number): void {
+    if (count > MAX_NESTED_OBJECTS)
+        throw new RangeError(`This beatmap has more than ${MAX_NESTED_OBJECTS} nested objects and can't be rated.`);
+}
 
 /** Reusable scratch buffer for reversing tick order on odd (reversed) spans without heap allocation. */
 let tickProgressScratch = new Float64Array(64);

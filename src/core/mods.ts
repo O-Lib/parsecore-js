@@ -127,13 +127,13 @@ export type ModSpec =
     | {
         /** Speed-up rate mod acronym (`"DT"` or `"NC"`). */
         readonly acronym: "DT" | "NC";
-        /** Custom playback speed multiplier (defaults to `1.5`). */
+        /** Custom playback speed multiplier (defaults to `1.5`, clamped to `[1.01, 2]`). */
         readonly speedChange?: number;
     }
     | {
         /** Slow-down rate mod acronym (`"HT"` or `"DC"`). */
         readonly acronym: "HT" | "DC";
-        /** Custom playback speed multiplier (defaults to `0.75`). */
+        /** Custom playback speed multiplier (defaults to `0.75`, clamped to `[0.5, 0.99]`). */
         readonly speedChange?: number;
     }
     | ({
@@ -270,7 +270,7 @@ export function resolveMods(input: ModInput | undefined, mode: GameMode): Resolv
 
             case "DT": {
                 bits |= ModFlag.DT;
-                const rate = spec.speedChange ?? 1.5;
+                const rate = resolveRate(spec.speedChange ?? 1.5, 1.01, 2);
                 clockRate *= rate;
                 applied.push(spec.speedChange !== undefined ? {acronym: "DT", speedChange: rate} : {acronym: "DT"});
                 break;
@@ -278,7 +278,7 @@ export function resolveMods(input: ModInput | undefined, mode: GameMode): Resolv
 
             case "NC": {
                 bits |= ModFlag.NC;
-                const rate = spec.speedChange ?? 1.5;
+                const rate = resolveRate(spec.speedChange ?? 1.5, 1.01, 2);
                 clockRate *= rate;
                 applied.push(spec.speedChange !== undefined ? {acronym: "NC", speedChange: rate} : {acronym: "NC"});
                 break;
@@ -286,7 +286,7 @@ export function resolveMods(input: ModInput | undefined, mode: GameMode): Resolv
 
             case "HT": {
                 bits |= ModFlag.HT;
-                const rate = spec.speedChange ?? 0.75;
+                const rate = resolveRate(spec.speedChange ?? 0.75, 0.5, 0.99);
                 clockRate *= rate;
                 applied.push(spec.speedChange !== undefined ? {acronym: "HT", speedChange: rate} : {acronym: "HT"});
                 break;
@@ -295,7 +295,7 @@ export function resolveMods(input: ModInput | undefined, mode: GameMode): Resolv
             case "DC": {
                 // Daycore shares Half Time behavior in difficulty/PP calculations.
                 bits |= ModFlag.HT | ModFlag.DC;
-                const rate = spec.speedChange ?? 0.75;
+                const rate = resolveRate(spec.speedChange ?? 0.75, 0.5, 0.99);
                 clockRate *= rate;
                 applied.push(spec.speedChange !== undefined ? {acronym: "DC", speedChange: rate} : {acronym: "DC"});
                 break;
@@ -405,6 +405,22 @@ export function resolveMods(input: ModInput | undefined, mode: GameMode): Resolv
         difficultyAdjust,
         applied
     };
+}
+
+/**
+ * Keeps a custom playback speed inside the range the game allows for its mod.
+ *
+ * @param rate - Requested playback speed multiplier.
+ * @param min - Slowest speed the mod allows.
+ * @param max - Fastest speed the mod allows.
+ * @returns Playback speed multiplier in `[min, max]`.
+ * @throws {RangeError} If `rate` is `NaN`.
+ */
+function resolveRate(rate: number, min: number, max: number): number {
+    if (Number.isNaN(rate))
+        throw new RangeError("speedChange has to be a number.");
+
+    return clamp(rate, min, max);
 }
 
 /**

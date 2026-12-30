@@ -579,7 +579,13 @@ export function parseBeatmap(input: string | Uint8Array, options?: ParseOptions)
                             break;
 
                         // Keep the first uninherited timing point if multiple red lines share a timestamp.
-                        pendingBeat ??= {time, beatLength, meter, omitFirstBarLine};
+                        pendingBeat ??= {
+                            time,
+                            // osu! keeps a beat between 6 and 60,000 ms, which also covers negative lengths.
+                            beatLength: clamp(beatLength, 6, 60000),
+                            meter,
+                            omitFirstBarLine
+                        };
                     }
 
                     // Inherited lines always override pending velocity/effect/sample at the same timestamp;
@@ -587,7 +593,7 @@ export function parseBeatmap(input: string | Uint8Array, options?: ParseOptions)
                     if (!timingChange || pendingVelocity === undefined) {
                         pendingVelocity = {
                             time,
-                            multiplier: speedMult,
+                            multiplier: clamp(speedMult, 0.1, 10),
                             generateTicks: Number.isNaN(beatLength) ? 0 : 1
                         };
                     }

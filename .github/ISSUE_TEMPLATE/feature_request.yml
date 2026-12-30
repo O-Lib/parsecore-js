@@ -1,29 +1,36 @@
-name: ✨ Feature Request
-description: Suggest new functionality for parsecore-js
-labels: [ "Type: Feature", "Status: Needs Triage" ]
+name: Feature request
+description: Suggest a new feature or an improvement to an existing one.
+labels: ["Type: Feature", "Status: Needs Triage"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        ParseCore-JS has no dependencies and also runs in browsers, and we want to keep it that way. Please keep this in mind when you suggest a feature.
   - type: textarea
     id: problem
     attributes:
-      label: Problem statement
-      description: What can't you do right now? Describe the problem, not just the solution.
-      placeholder: I want to read a beatmap's storyboard, but parsecore-js only decodes the beatmap itself...
+      label: What are you trying to do?
+      description: Describe your use case and what ParseCore-JS can't do yet.
+      placeholder: I'm building a map viewer and need the storyboard, but ParseCore-JS doesn't read it.
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Proposed API
-      description: How would you like to use it? A code example helps a lot.
+      label: Suggested API
+      description: Show how you would like to use the feature. A rough sketch is enough.
       render: ts
       placeholder: |
-        import { readBeatmapFile } from "parsecore-js/node";
+        import {readBeatmapFile} from "parsecore-js/node";
 
         const beatmap = await readBeatmapFile("map.osu", "full");
+        for (const sprite of beatmap.sprites)
+            console.log(sprite.path);
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered
-      placeholder: I currently work around it by reading the file myself, which means parsing it twice...
+      label: Current workaround
+      description: If you already have a workaround, describe it and what makes it impractical.
+      placeholder: I read the file a second time with my own parser, which doubles the loading time.

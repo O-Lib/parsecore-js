@@ -101,6 +101,31 @@ describe("Parser & Encoder", () => {
             expect(modern.objects[0].startTime).toBe(1000);
         });
 
+        it("limits the beat length and slider velocity like the game", () => {
+            const rate = (timing: string, mode: "osu" | "catch" | "mania") => {
+                const beatmap = new Beatmap([
+                    "osu file format v5",
+                    "[TimingPoints]",
+                    timing,
+                    "[HitObjects]",
+                    "184,256,74502,2,2,B|344:256,1,140",
+                    "432,256,75391,2,2,B|440:120|296:40,1,210",
+                    "288,72,76279,5,2"
+                ].join("\n"), "fast");
+                const {starRating, maxCombo} = new Difficulty({mode}).calculate(beatmap);
+                return {starRating, maxCombo};
+            };
+
+            for (const mode of ["osu", "catch", "mania"] as const) {
+                // A negative length on a red line sets the slider velocity as well.
+                expect(rate("0,-10021", mode)).toEqual(rate("0,6\n0,-1000,4,2,0,100,0", mode));
+                expect(rate("0,500000", mode)).toEqual(rate("0,60000", mode));
+                expect(rate("0,-9.9,4,2,0,100,0", mode)).toEqual(rate("0,-10,4,2,0,100,0", mode));
+                expect(rate("0,-1000000,4,2,0,100,0", mode)).toEqual(rate("0,-1000,4,2,0,100,0", mode));
+                expect(rate("0,-10021", mode).maxCombo).toBeGreaterThan(0);
+            }
+        });
+
         it("parses circles, sliders, spinners, and mania holds with sound flags", () => {
             const beatmap = new Beatmap(
                 [
