@@ -210,6 +210,18 @@ export function bankersRound(x: number): number {
 }
 
 /**
+ * Cuts `x` off to a whole number like `x | 0`, but stops at the int32 limits instead of wrapping around.
+ *
+ * Use it for timestamps: with `| 0`, a time just past the upper limit would turn negative.
+ *
+ * @param x - Number to convert.
+ * @returns Whole number from `-2147483648` to `2147483647`.
+ */
+export function toInt32(x: number): number {
+    return clamp(x, -2147483648, 2147483647) | 0;
+}
+
+/**
  * Converts an angle from degrees to radians.
  *
  * @param degrees - Angle in degrees.
