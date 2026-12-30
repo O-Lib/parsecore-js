@@ -197,8 +197,8 @@ biggest difference in pp was 0.0000000000004.
 
 All of this is in `npm test`, so you can check it yourself.
 
-We also broke 51,084 maps on purpose. None of them made ParseCore crash or hang, but nine mania maps got infinite stars.
-The ones we looked at had a note 24 days into the song.
+We also broke 169,853 maps on purpose. None of them made ParseCore crash or hang, and all of them got normal numbers for
+stars and pp.
 
 ### Speed
 
