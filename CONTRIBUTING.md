@@ -2,92 +2,76 @@
 
 ## Contributing to ParseCore-JS
 
-**Thank you for taking the time to contribute.**
+**Thanks for taking the time!**
 
 </div>
 
 ### Code of Conduct
 
-This project follows a [Code of Conduct](CODE_OF_CONDUCT.md). By participating,
-you agree to uphold it. Report unacceptable behaviour to
-[conduct@o-lib.dev](mailto:conduct@o-lib.dev).
+This project follows a [Code of Conduct](CODE_OF_CONDUCT.md), and by taking part you agree to it. If someone breaks it,
+write to [conduct@o-lib.dev](mailto:conduct@o-lib.dev).
 
-### The one rule that matters
+### Keep the values exact
 
-ParseCore-JS's star ratings and pp values are identical, to the last bit, to
-the ones the game awards. That guarantee is the whole product, and every change
-has to preserve it.
+ParseCore-JS gives the same stars and pp as the game. Every change has to keep it that way.
 
-Two things follow from it.
+**Don't tidy up the arithmetic.** Some of it looks clumsy, but a nicer formula gives a different number:
 
-**Do not tidy the arithmetic.** A great deal of what looks clumsy in TypeScript
-is load-bearing, and rewriting it changes the answer:
+* `Math.fround(...)` is there because osu! works out a lot of its geometry in single precision and rounds after every
+  step. If you remove one, every value after it drifts.
+* `pow(x, 3)` from `src/core/math.ts` multiplies whole exponents out. `Math.pow` and `x ** 3` can round differently.
+* `SQRT2` in the same file is `1.4142135623730950` on purpose. `Math.SQRT2` ends in `51`.
+* Whole numbers are cut off with `| 0`, like in C#. `bankersRound(...)` rounds halves to the even number, which
+  `Math.round` doesn't do.
+* `introsort(...)` can swap notes that are at the same time, just like the game does. JavaScript's own `sort` keeps their
+  order, and that changes the result.
+* The random numbers in `src/core/prng.ts` have to be drawn in the same order as in the game. Draw one too many, and
+  every note after it moves.
 
-* `toF32(...)` (`Math.fround`) calls are not decoration. Much of osu!'s
-  geometry runs in single precision and narrows at every step, so each call
-  marks exactly where a value stops being a double. Removing one drifts every
-  result downstream of it.
-* `pow(x, 3)` in `src/Utils/DiffUtils.ts` with a whole-number exponent
-  multiplies out rather than calling `Math.pow` or `x ** 3`. Even `SQRT2` in
-  `DiffUtils.ts` (`1.4142135623730950`) intentionally differs from
-  `Math.SQRT2` (`1.4142135623730951`).
-* Integer conversions truncate toward zero with `toInt(...)`, ties round to the
-  nearest even integer with `roundHalfEven(...)` (not `Math.round`), and chords
-  are ordered by `LegacySortHelper.sort(...)` — an unstable depth-limited
-  quicksort/heapsort — instead of JavaScript's stable `Array.prototype.sort`.
-* The order values are drawn from `LegacyRandom` is fixed. Draw one too many or
-  one too few and every note after it moves.
+If a formula looks wrong to you, please check it against the game before you change it.
 
-If a formula reads badly to you, assume it is deliberate until you have checked.
-
-**Prove a change against the game, not against the previous answer.** Anything
-that touches a calculation has to be verified against the values the game
-itself awards, and the pull request should say how. "The tests still pass" is
-not the same claim: the test suite pins values that were themselves taken from
-the game, so a wrong change to both would look green.
+**Compare with the game, and say in the pull request how you did it.** Passing tests aren't enough. Their expected values
+came from the game, so they can't show a mistake if they were changed together with the code.
 
 ### What we accept
 
-* **Bug fixes**, including a value that has drifted.
-* **Algorithm updates** when the game changes how something is rated, with
-  evidence.
-* **New functionality** within the library's scope.
-* **Documentation**, examples, typos.
-* **Tests**, especially awkward beatmaps and edge cases.
-* **Performance work**, as long as every value stays identical.
-* **Tooling and CI.**
+* Bug fixes, also for values that no longer match the game.
+* New formulas when the game changes how it rates something. Please show where they come from.
+* New features that fit a library for beatmaps, stars and pp.
+* Documentation, examples and typos.
+* Tests, especially with strange maps.
+* Faster code, as long as every value stays the same.
+* Tooling and CI.
 
-### What we do not accept
+### What we don't accept
 
-* Anything that changes a computed value the library already gets right.
-* Breaking API changes without prior discussion. Open an issue first.
-* New runtime dependencies. The library deliberately has none.
-* Anything intended to help with cheating or score manipulation.
+* Changes to values that already match the game.
+* Breaking changes to the API that we haven't talked about. Please open an issue first.
+* New runtime dependencies. ParseCore has none.
+* Anything that helps with cheating or fake scores.
 
 ### Reporting a wrong value
 
-This is the report we care most about, so please make it precise:
+These reports help us the most. Please tell us:
 
-* The beatmap, by ID or attached `.osu` file.
+* The beatmap, as an ID or an attached `.osu` file.
 * The game mode and the exact mods.
-* What ParseCore-JS returned and what the game awards.
-* The ParseCore-JS version, the Node.js version, and the operating system.
+* What ParseCore-JS says and what the game says.
+* Your version of ParseCore-JS and Node.js, and your operating system.
 
-Compare against the game itself rather than against a third-party calculator,
-which often lags behind a rework.
+Please compare with the game itself. Other calculators are often behind after a rework.
 
 ### Reporting anything else
 
-1. Check the latest version; your problem may already be fixed.
+1. Try the latest version, because your problem may already be fixed.
 2. Search the existing issues.
-3. Reduce it to the smallest snippet that still shows the problem.
+3. Cut your code down to the smallest piece that still shows the problem.
 
-Include what you expected, what happened, and the full stack trace if there is
-one.
+Tell us what you expected and what happened. If there is a stack trace, add all of it.
 
 ### Development setup
 
-You need Node.js 18 or newer and npm.
+You need Node.js 22 or newer and npm.
 
 ```bash
 git clone https://github.com/O-Lib/parsecore-js.git
@@ -106,74 +90,66 @@ npm run clean_check
 npm run build
 ```
 
-You can also run targeted suites during development (`npm run test:parser`,
-`npm run test:rulesetOsu`, `npm run test:rulesetTaiko`,
-`npm run test:rulesetCatch`, `npm run test:rulesetMania`,
-`npm run test:utils`, or `npm run test:watch`).
+To run only some of the tests, use `npm run test:parser`, `test:core`, `test:api`, `test:osu`, `test:taiko`,
+`test:catch` or `test:mania`. `npm run test:watch` runs them again whenever you save a file.
 
-The test suite reads the beatmaps under `beatmaps/`, so it needs no network and
-no game installation.
+The tests read the maps in `beatmaps/`, so you need neither the game nor the internet.
 
-### How the code is laid out
-
-The library is organised by what a value depends on rather than by what a
-caller wants:
+### Where things are
 
 ```
 src/
-  Enums/         file format, hit object, sample, spline, mod and pattern enums
-  Interfaces/    contracts for mods, hit objects, converters and processors
-  Parse/         decoding, encoding, beatmap sections, control points and breaks
-  Ruleset/       shared base for rulesets, difficulty, mods, objects, scoring
-                 and WorkingBeatmap
-  RulesetOsu/    osu!standard objects, conversion, mods, skills and pp
-  RulesetTaiko/  osu!taiko objects, conversion, mods, skills and pp
-  RulesetCatch/  osu!catch objects, conversion, mods, skills and pp
-  RulesetMania/  osu!mania objects, conversion, pattern generators, mods, skills and pp
-  Utils/         single precision (toF32), 32-bit ints (toInt), LegacyRandom,
-                 LegacySortHelper, math, path approximation and vectors
-  index.ts       public exports and ruleset registration
+  api/             what people use: Beatmap, Difficulty, Performance
+  core/            everything the modes share
+    accumulators/  strain that fades, and how its peaks are added up
+    curve/         the curves of sliders, their ticks and repeats
+    math.ts        everything that has to round like the game
+    mods.ts        all mods, their settings and what they change
+    mod-rules.ts   which mods exist in which mode, and which go together
+    prng.ts        the random numbers of the game
+  format/          reading and writing `.osu` files
+  modes/           one folder per mode: its notes, its skills, pp and live pp
+    osu/
+    taiko/
+    catch/
+    mania/
+  pipeline/        picks the right mode
+  index.ts         what the package exports
+  node.ts          reading and writing files, only for Node.js
+tests/
+  fixtures/        what the game says about the maps
+beatmaps/          the maps for the tests
 ```
 
-A new file belongs with the layer whose data it works on. Anything that reads a
-beatmap before it belongs to a mode goes under `src/Parse/` or
-`src/Ruleset/Objects/`; anything that is true only for one mode goes under that
-mode's `src/Ruleset<Mode>/` directory.
+Put a new file next to the data it works with. If something is only true for one mode, it belongs in the folder of that
+mode.
 
-### Coding standards
+### Coding style
 
-* TypeScript in `strict` mode (`tsconfig.json`), passing `npm run typecheck`
-  with no errors.
-* Linting and import ordering are enforced by [Biome](https://biomejs.dev/)
-  (`biome.json`). Run `npm run lint` before opening a pull request, or
-  `npm run lint:fix` to apply safe fixes.
-* Classes, interfaces, types, and enums use `PascalCase`, methods, properties,
-  and local variables use `camelCase`, keeping osu!'s domain vocabulary (`starRating`, `applyToBeatmap`,
-  `WorkingBeatmap`) so a reader can move
-  between the game's source and the library without translating.
-* Keep public API exports centralised in `src/index.ts`, and do not remove the
-  `RulesetInfo.register(...)` call at the top of `src/index.ts`.
+* We use TypeScript in `strict` mode. `npm run typecheck` must not show any errors.
+* [Biome](https://biomejs.dev/) checks the code and the order of the imports. `npm run lint:fix` repairs what it can.
+* Types and classes are written in `PascalCase`, functions and variables in `camelCase`. Use the words osu! uses, like
+  `starRating`, so that people can find their way between the game and ParseCore.
+* Everything public is exported from `src/index.ts`, or from `src/node.ts` if it needs Node.js.
+* The main entry point has to run in a browser, so only `src/node.ts` may import from `node:`.
+* Put our licence at the top of every file in `src/`.
 
-Comments earn their place by explaining a decision the code cannot. Most of
-them here mark a precision, constant, or ordering quirk:
+Write a comment when the code can't explain itself, for example when a number has to be rounded in a special place:
 
 ```ts
-// biome-ignore lint/suspicious/noApproximativeNumericConstant: <Math.SQRT2 !== DiffUtils.SQRT2>
-export const SQRT2 = 1.4142135623730950;
+// Float32 difficulty multipliers matching osu!lazer ModEasy / ModHardRock.
+const EZ_RATIO = Math.fround(0.5);
 ```
-
-A comment restating the line below it does not.
 
 ### Pull requests
 
-1. Open an issue first for anything non-trivial.
-2. Branch from `main`.
-3. Add or update Vitest tests under `tests/`.
-4. Make sure `npm test`, `npm run lint`, `npm run typecheck`, and `npm run build`
-   are clean.
-5. Say in the description how you checked that no value moved.
+1. For anything bigger, open an issue first.
+2. Start your branch from `master`.
+3. Add or update the tests in `tests/`.
+4. Run the commands from above.
+5. Write in the description how you made sure that the values are still right.
 
-### Commit guidelines
+### Commit messages
 
 We follow [Conventional Commits](https://www.conventionalcommits.org/):
 
@@ -181,7 +157,7 @@ We follow [Conventional Commits](https://www.conventionalcommits.org/):
 <type>(<scope>): <subject>
 ```
 
-Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`.
+Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `chore`, `revert`.
 
 Scopes: `beatmap`, `osu`, `taiko`, `catch`, `mania`, `mods`, `pp`, `scoring`,
 `readme`, `docs`, `ci`, `packaging`.
@@ -196,12 +172,10 @@ docs(readme): document the beatmap encoder
 chore(ci): run the test suite on Node.js 22
 ```
 
-### Review process
+### Reviews
 
-* A first review lands within five business days.
-* Follow-up reviews land within two or three.
-
-Reviewers check the values first, then correctness, tests, and style.
+You get a first review within five business days, and follow-up reviews within two or three. We look at the values first,
+then at whether the code is correct, the tests and the style.
 
 <div align="center">
 
