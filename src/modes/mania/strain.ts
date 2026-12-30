@@ -27,7 +27,7 @@ import {
     type StrainSeries
 } from "../../core/accumulators/strain-series";
 import {introsort} from "../../core/introsort";
-import {bankersRound, pow, sigmoid, strictlyGreater} from "../../core/math";
+import {bankersRound, pow, sigmoid, strictlyGreater, toInt32} from "../../core/math";
 import type {ManiaPreparedMap} from "./types";
 
 // Exponential decay base per second for per-column (individual) strain.
@@ -95,7 +95,7 @@ export function buildManiaStrainSeries(
 
     introsort(
         order,
-        (a, b) => (bankersRound(map.startTime[a]) | 0) - (bankersRound(map.startTime[b]) | 0)
+        (a, b) => toInt32(bankersRound(map.startTime[a])) - toInt32(bankersRound(map.startTime[b]))
     );
 
     const sortedOrder = new Int32Array(n);
