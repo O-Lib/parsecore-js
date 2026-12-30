@@ -22,7 +22,7 @@
 //
 
 import {getSliderCurve, type Point2D, sampleCurve} from "../../core/curve/slider-curve";
-import {MilestoneKind, visitSliderMilestones} from "../../core/curve/slider-events";
+import {assertNestedLimit, MilestoneKind, visitSliderMilestones} from "../../core/curve/slider-events";
 import {clamp} from "../../core/math";
 import {applyDifficultyMods, type ResolvedMods} from "../../core/mods";
 import {adjustedBeatLength, circleSizeScale, mapRange} from "../../core/scaling";
@@ -155,6 +155,8 @@ export function prepareCatchStage(beatmap: BeatmapData, mods: ResolvedMods): Cat
                 curve.distance,
                 spans,
                 (mKind, _span, _spanStart, time, progress) => {
+                    assertNestedLimit(nKindTmp.length);
+
                     if (hasLastEvent) {
                         // osu! C# truncates timestamps to int32 before checking the 80ms tiny-droplet gap threshold.
                         const sinceLastTick = (time | 0) - (lastEventTime | 0);
@@ -164,6 +166,7 @@ export function prepareCatchStage(beatmap: BeatmapData, mods: ResolvedMods): Cat
                                 timeBetweenTiny /= 2;
                             }
 
+                            assertNestedLimit(nKindTmp.length + sinceLastTick / timeBetweenTiny);
                             for (let t = timeBetweenTiny; t < sinceLastTick; t += timeBetweenTiny) {
                                 nKindTmp.push(CatchNestedKind.TinyDroplet);
                                 nTimeTmp.push(t + lastEventTime);
@@ -211,8 +214,15 @@ export function prepareCatchStage(beatmap: BeatmapData, mods: ResolvedMods): Cat
 
             let bananas = 0;
             if (spacing > 0) {
-                for (let t = Math.fround(startInt); t <= endInt; t = Math.fround(t + spacing))
+                for (let t = Math.fround(startInt); t <= endInt;) {
                     bananas++;
+
+                    // Past 2^30 ms the spacing is smaller than a float32 step, so the time would stand still.
+                    const next = Math.fround(t + spacing);
+                    if (next === t)
+                        break;
+                    t = next;
+                }
             }
 
             topNestedStart[i] = 0;
