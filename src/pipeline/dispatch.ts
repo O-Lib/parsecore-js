@@ -183,6 +183,8 @@ export function calculateDifficulty(
             return calculateCatchDifficulty(beatmap, mods);
         case "mania":
             return calculateManiaDifficulty(beatmap, mods);
+        default:
+            throw new RangeError(`Unsupported game mode: "${String(mode)}".`);
     }
 }
 
@@ -217,7 +219,8 @@ export function calculatePerformance(
     attrs: DifficultyAttributes,
     score?: ScoreInput
 ): PerformanceAttributes {
-    switch (attrs.mode) {
+    const mode = attrs.mode;
+    switch (mode) {
         case "osu":
             return calculateOsuPerformance(attrs, score as OsuScoreInput | undefined);
         case "taiko":
@@ -226,6 +229,8 @@ export function calculatePerformance(
             return calculateCatchPerformance(attrs, score as CatchScoreInput | undefined);
         case "mania":
             return calculateManiaPerformance(attrs, score as ManiaScoreInput | undefined);
+        default:
+            throw new RangeError(`Unsupported game mode: "${String(mode)}".`);
     }
 }
 
@@ -260,6 +265,8 @@ export function calculateStrains(
             return calculateCatchStrains(beatmap, mods);
         case "mania":
             return calculateManiaStrains(beatmap, mods);
+        default:
+            throw new RangeError(`Unsupported game mode: "${String(mode)}".`);
     }
 }
 
@@ -294,6 +301,8 @@ export function createGradualDifficulty(
             return createCatchGradualDifficulty(beatmap, mods);
         case "mania":
             return createManiaGradualDifficulty(beatmap, mods);
+        default:
+            throw new RangeError(`Unsupported game mode: "${String(mode)}".`);
     }
 }
 
@@ -328,5 +337,7 @@ export function createGradualPerformance(
             return createCatchGradualPerformance(beatmap, mods);
         case "mania":
             return createManiaGradualPerformance(beatmap, mods);
+        default:
+            throw new RangeError(`Unsupported game mode: "${String(mode)}".`);
     }
 }
