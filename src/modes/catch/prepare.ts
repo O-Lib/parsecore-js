@@ -217,8 +217,12 @@ export function prepareCatchStage(beatmap: BeatmapData, mods: ResolvedMods): Cat
 
             let bananas = 0;
             if (spacing > 0) {
+                const span = endInt - startInt;
+                if (span > 0)
+                    assertNestedLimit(nKindTmp.length + span / spacing);
                 for (let t = Math.fround(startInt); t <= endInt;) {
                     bananas++;
+                    assertNestedLimit(nKindTmp.length + bananas);
 
                     // Past 2^30 ms the spacing is smaller than a float32 step, so the time would stand still.
                     const next = Math.fround(t + spacing);

@@ -173,7 +173,10 @@ describe("Public API (Beatmap, Difficulty, Performance, Node)", () => {
         expect(() => new Difficulty({mode: "catch"}).calculate(endlessSlider)).toThrow(RangeError);
 
         const endlessSpinner = build("256,192,0,12,0,2000000000");
-        expect(new Difficulty({mode: "catch"}).calculate(endlessSpinner).starRating).toBe(0);
+        expect(() => new Difficulty({mode: "catch"}).calculate(endlessSpinner)).toThrow(RangeError);
+
+        const subUlpSpinner = build("256,192,70000,12,0,70000.003");
+        expect(new Difficulty({mode: "catch"}).calculate(subUlpSpinner).starRating).toBe(0);
     });
 
     it("accepts BeatmapData directly in Beatmap constructor", () => {
