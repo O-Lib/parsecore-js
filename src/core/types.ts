@@ -59,7 +59,7 @@ export const CurveType = {
     BSpline: 2,
     /** Centripetal Catmull-Rom spline (`C`, legacy beatmaps). */
     Catmull: 3,
-};
+} as const;
 /** Numeric slider curve type from {@link CurveType}. */
 export type CurveType = (typeof CurveType)[keyof typeof CurveType]
 
@@ -78,7 +78,7 @@ export const SoundFlag = {
     Finish: 4,
     /** Clap hitsound (`1 << 3`; Kat in osu!taiko). */
     Clap: 8,
-};
+} as const;
 /** Numeric hitsound bitmask flag from {@link SoundFlag}. */
 export type SoundFlag = (typeof SoundFlag)[keyof typeof SoundFlag]
 
@@ -94,7 +94,7 @@ export const CountdownMode = {
     HalfSpeed: 2,
     /** Double-speed countdown (`3`). */
     DoubleSpeed: 3,
-};
+} as const;
 /** Numeric countdown mode from {@link CountdownMode}. */
 export type CountdownMode = (typeof CountdownMode)[keyof typeof CountdownMode]
 
