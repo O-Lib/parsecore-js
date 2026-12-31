@@ -21,7 +21,7 @@
 // SOFTWARE.
 //
 
-import {clamp} from "../../core/math";
+import {clamp, nonNeg} from "../../core/math";
 import {hasMod, ModFlag, resolveMods} from "../../core/mods";
 import type {
     ManiaDifficultyAttributes,
@@ -51,21 +51,24 @@ export function calculateManiaPerformance(
 ): ManiaPerformanceAttributes {
     const mods = resolveMods(attrs.mods, "mania");
 
-    const countGreat = score?.n300 ?? 0;
-    const countGood = score?.n200 ?? 0;
-    const countOk = score?.n100 ?? 0;
-    const countMeh = score?.n50 ?? 0;
-    let countMiss = Math.max(0, score?.misses ?? 0);
+    const countGreat = nonNeg(score?.n300);
+    const countGood = nonNeg(score?.n200);
+    const countOk = nonNeg(score?.n100);
+    const countMeh = nonNeg(score?.n50);
+    let countMiss = nonNeg(score?.misses);
 
     // Hold notes produce two judgements in osu!mania (head and tail).
     const totalJudgements = attrs.noteCount + attrs.holdCount * 2;
-    let countPerfect =
-        score?.n320 ??
-        Math.max(0, totalJudgements - countGreat - countGood - countOk - countMeh - countMiss);
+    let countPerfect = score?.n320 !== undefined
+        ? nonNeg(score.n320)
+        : Math.max(0, totalJudgements - countGreat - countGood - countOk - countMeh - countMiss);
 
     // Hypothetical FC replaces misses with MAX (320) judgements.
     if (score?.ifFC) {
-        countPerfect += countMiss;
+        countPerfect = score.n320 !== undefined
+            ? countPerfect + countMiss
+            : Math.max(0, totalJudgements - countGreat - countGood - countOk - countMeh);
+
         countMiss = 0;
     }
 

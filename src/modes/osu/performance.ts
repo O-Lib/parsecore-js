@@ -22,7 +22,7 @@
 //
 
 import {harmonicToPerformance} from "../../core/accumulators/harmonic-series";
-import {clamp, erf, erfInv, lerp, pNorm, pow, SQRT2, sigmoid, smoothstep, unlerp} from "../../core/math";
+import {clamp, erf, erfInv, lerp, nonNeg, pNorm, pow, SQRT2, sigmoid, smoothstep, unlerp} from "../../core/math";
 import {hasMod, ModFlag, type ResolvedMods, resolveMods} from "../../core/mods";
 import {
     OSU_PERFORMANCE_BASE_MULTIPLIER,
@@ -67,34 +67,59 @@ export function calculateOsuPerformance(
     const usingScoreV2 = hasMod(mods, ModFlag.SV2);
     const totalObjects = attrs.hitCircleCount + attrs.sliderCount + attrs.spinnerCount;
 
-    const countOk = score?.n100 ?? 0;
-    const countMeh = score?.n50 ?? 0;
-    let countMiss = Math.max(0, score?.misses ?? 0);
-    let countGreat = score?.n300 ?? Math.max(0, totalObjects - countOk - countMeh - countMiss);
-    let scoreMaxCombo = clamp(score?.maxCombo ?? attrs.maxCombo, 0, attrs.maxCombo);
-    let legacyTotalScore = score?.legacyTotalScore;
+    const countOk = nonNeg(score?.n100);
+    const countMeh = nonNeg(score?.n50);
+    let countMiss = Math.max(0, nonNeg(score?.misses));
+    let countGreat = score?.n300 !== undefined
+        ? nonNeg(score.n300)
+        : Math.max(0, totalObjects - countOk - countMeh - countMiss);
+
+    let scoreMaxCombo = clamp(nonNeg(score?.maxCombo, attrs.maxCombo), 0, attrs.maxCombo);
+    let legacyTotalScore = score?.legacyTotalScore !== undefined && Number.isFinite(score.legacyTotalScore)
+        ? score.legacyTotalScore
+        : undefined;
+
+    let sliderTailHits = clamp(nonNeg(score?.sliderTailHits, attrs.sliderCount), 0, attrs.sliderCount);
+    let countSliderTickMiss: number;
+    let countLargeTickHits: number;
+
+    if (score?.largeTickMisses !== undefined) {
+        countSliderTickMiss = clamp(nonNeg(score.largeTickMisses), 0, attrs.largeTickCount);
+        countLargeTickHits = clamp(
+            nonNeg(score.largeTickHits, Math.max(0, attrs.largeTickCount - countSliderTickMiss)),
+            0,
+            attrs.largeTickCount
+        );
+    } else if (score?.largeTickHits !== undefined) {
+        countLargeTickHits = clamp(nonNeg(score.largeTickHits), 0, attrs.largeTickCount);
+        countSliderTickMiss = attrs.largeTickCount - countLargeTickHits;
+    } else {
+        countSliderTickMiss = 0;
+        countLargeTickHits = attrs.largeTickCount;
+    }
 
     if (score?.ifFC) {
         scoreMaxCombo = attrs.maxCombo;
-        countGreat += countMiss;
+        countGreat = score.n300 !== undefined
+            ? countGreat + countMiss
+            : Math.max(0, totalObjects - countOk - countMeh);
+
         countMiss = 0;
         legacyTotalScore = undefined;
+        sliderTailHits = attrs.sliderCount;
+        countSliderTickMiss = 0;
+        countLargeTickHits = attrs.largeTickCount;
     }
 
     const totalHits = countGreat + countOk + countMeh + countMiss;
     const totalSuccessfulHits = countGreat + countOk + countMeh;
     const totalImperfectHits = countOk + countMeh + countMiss;
-
-    const sliderTailHits = score?.sliderTailHits ?? attrs.sliderCount;
     const countSliderEndsDropped = attrs.sliderCount - sliderTailHits;
-    const countSliderTickMiss = score?.largeTickMisses ?? 0;
-    const countLargeTickHits =
-        score?.largeTickHits ?? Math.max(0, attrs.largeTickCount - countSliderTickMiss);
 
-    const accuracy =
-        score?.accuracy !== undefined
-            ? clamp(score.accuracy, 0, 1)
-            : inferAccuracy(
+    const accuracy = !score?.ifFC && score?.accuracy !== undefined && Number.isFinite(score.accuracy)
+        ? clamp(score.accuracy, 0, 1)
+        : clamp(
+            inferAccuracy(
                 usingClassicSliderAcc,
                 totalHits,
                 countGreat,
@@ -104,7 +129,10 @@ export function calculateOsuPerformance(
                 attrs.sliderCount,
                 countLargeTickHits,
                 countSliderTickMiss,
-            );
+            ),
+            0,
+            1
+        );
 
     // 2. Estimate effective misses (preferring legacy ScoreV1 score estimation in Classic mode)
     //    and infer Classic aim/speed sliderbreak counts.
@@ -568,7 +596,7 @@ function computeEstimatedSliderBreaks(
     effectiveMissCount: number,
 ): number {
     const nonMissMistake = countOk + countMeh;
-    if (!usingClassicSliderAcc || nonMissMistake === 0)
+    if (!usingClassicSliderAcc || nonMissMistake === 0 || maxCombo <= 0)
         return 0;
 
     const missedComboPct = 1 - scoreMaxCombo / maxCombo;
@@ -597,7 +625,7 @@ function computeSpeedDeviation(
     countMeh: number,
     countMiss: number,
 ): number | undefined {
-    if (totalSuccessfulHits === 0)
+    if (totalSuccessfulHits === 0 || attrs.greatHitWindow <= 0)
         return undefined;
 
     // Pessimistically attribute misses, 50s, then 100s to the speed-relevant portion of the map.

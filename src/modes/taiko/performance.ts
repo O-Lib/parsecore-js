@@ -21,7 +21,7 @@
 // SOFTWARE.
 //
 
-import {erf, erfInv, pow, SQRT2, sigmoid, unlerp} from "../../core/math";
+import {erf, erfInv, nonNeg, pow, SQRT2, sigmoid, unlerp} from "../../core/math";
 import {hasMod, ModFlag, type ResolvedMods, resolveMods} from "../../core/mods";
 import type {
     TaikoDifficultyAttributes,
@@ -47,13 +47,18 @@ export function calculateTaikoPerformance(
 ): TaikoPerformanceAttributes {
     const mods = resolveMods(attrs.mods, "taiko");
 
-    const countOk = score?.n100 ?? 0;
-    const countMeh = score?.n50 ?? 0;
-    let countMiss = Math.max(0, score?.misses ?? 0);
-    let countGreat = score?.n300 ?? Math.max(0, attrs.maxCombo - countOk - countMeh - countMiss);
+    const countOk = nonNeg(score?.n100);
+    const countMeh = nonNeg(score?.n50);
+    let countMiss = Math.max(0, nonNeg(score?.misses));
+    let countGreat = score?.n300 !== undefined
+        ? nonNeg(score.n300)
+        : Math.max(0, attrs.maxCombo - countOk - countMeh - countMiss);
 
     if (score?.ifFC) {
-        countGreat += countMiss;
+        countGreat = score.n300 !== undefined
+            ? countGreat + countMiss
+            : Math.max(0, attrs.maxCombo - countOk - countMeh);
+
         countMiss = 0;
     }
 
@@ -62,7 +67,7 @@ export function calculateTaikoPerformance(
 
     // Multiply standard deviation upper bound (ms) by 10 to obtain osu!'s Unstable Rate scale.
     const estimatedUnstableRate =
-        countGreat === 0 || greatHitWindow <= 0
+        countGreat <= 0 || totalHits <= 0 || greatHitWindow <= 0
             ? undefined
             : computeDeviationUpperBound(countGreat / totalHits, totalHits, greatHitWindow) * 10;
 
@@ -121,7 +126,9 @@ function computeTaikoDifficultyValue(
     // Penalize effective star rating on rhythm-heavy maps when estimated UR degrades below expected.
     const rhythmExpectedUr = computeDeviationUpperBound(1, totalHits, attrs.greatHitWindow) * 10;
     const rhythmMaximumUr = computeDeviationUpperBound(0.8, totalHits, attrs.greatHitWindow) * 10;
-    const rhythmFactor = unlerp(attrs.rhythmDifficulty / attrs.starRating, 0.15, 0.4);
+    const rhythmFactor = unlerp(
+        attrs.starRating > 0 ? attrs.rhythmDifficulty / attrs.starRating : 0, 0.15, 0.4
+    );
     const rhythmPenalty =
         1 -
         sigmoid(

@@ -21,7 +21,7 @@
 // SOFTWARE.
 //
 
-import {clamp, pow} from "../../core/math";
+import {clamp, nonNeg, pow} from "../../core/math";
 import {hasMod, ModFlag, resolveMods} from "../../core/mods";
 import type {
     CatchDifficultyAttributes,
@@ -49,22 +49,31 @@ export function calculateCatchPerformance(
     const mods = resolveMods(attrs.mods, "catch");
 
     // 1. Resolve hit/miss counts, deriving omitted hit counts from beatmap totals.
-    let misses = Math.max(0, score?.misses ?? 0);
-    let dropletMisses = Math.max(0, score?.dropletMisses ?? 0);
-    const tinyDropletMisses = Math.max(0, score?.tinyDropletMisses ?? 0);
+    let misses = Math.max(0, nonNeg(score?.misses));
+    let dropletMisses = Math.max(0, nonNeg(score?.dropletMisses));
+    const tinyDropletMisses = Math.max(0, nonNeg(score?.tinyDropletMisses));
 
-    let fruits = score?.fruits ?? Math.max(0, attrs.fruitCount - misses);
-    let droplets = score?.droplets ?? Math.max(0, attrs.dropletCount - dropletMisses);
+    let fruits = score?.fruits !== undefined
+        ? nonNeg(score.fruits)
+        : Math.max(0, attrs.fruitCount - misses);
+
+    let droplets = score?.droplets !== undefined
+        ? nonNeg(score.droplets)
+        : Math.max(0, attrs.dropletCount - dropletMisses);
+
     const tinyDroplets =
-        score?.tinyDroplets ?? Math.max(0, attrs.tinyDropletCount - tinyDropletMisses);
-    let scoreMaxCombo = clamp(score?.maxCombo ?? attrs.maxCombo, 0, attrs.maxCombo);
+        score?.tinyDroplets !== undefined
+            ? nonNeg(score.tinyDroplets)
+            : Math.max(0, attrs.tinyDropletCount - tinyDropletMisses);
+
+    let scoreMaxCombo = clamp(nonNeg(score?.maxCombo, attrs.maxCombo), 0, attrs.maxCombo);
 
     // For "if FC" simulation, restore full combo and convert combo-breaking misses into hits
     // while leaving tiny-droplet misses intact (they affect accuracy only).
     if (score?.ifFC) {
         scoreMaxCombo = attrs.maxCombo;
-        fruits += misses;
-        droplets += dropletMisses;
+        fruits = score.fruits !== undefined ? fruits + misses : attrs.fruitCount;
+        droplets = score.droplets !== undefined ? droplets + dropletMisses: attrs.dropletCount;
         misses = 0;
         dropletMisses = 0;
     }
