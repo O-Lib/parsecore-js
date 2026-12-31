@@ -8,7 +8,6 @@
 [![NPM Downloads](https://img.shields.io/npm/dt/@o-lib/parsecore?style=for-the-badge&color=purple)](https://www.npmjs.com/package/@o-lib/parsecore)
 [![Node.js](https://img.shields.io/node/v/@o-lib/parsecore?style=for-the-badge&color=blue)](https://www.npmjs.com/package/@o-lib/parsecore)
 [![License](https://img.shields.io/github/license/O-Lib/parsecore-js?style=for-the-badge&color=green)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-typedoc-61dafb?style=for-the-badge&logo=typescript)](https://o-lib.github.io/parsecore-js/)
 [![CI](https://img.shields.io/github/actions/workflow/status/O-Lib/parsecore-js/ci.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=tests)](https://github.com/O-Lib/parsecore-js/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/discord/1499516844711608350?style=for-the-badge&logo=discord&label=discord&color=5865F2)](https://discord.gg/9p7whE7QxQ)
 
@@ -234,11 +233,7 @@ npm run typecheck   # Strict TypeScript check
 npm run lint        # Biome lint & import sorting
 npm run clean_check # Unused files/exports check (Knip)
 npm run build       # Build ESM + CJS + type declarations (tsdown)
-npm run docs        # Generate API documentation (TypeDoc) 
 ```
-
-Guides and the API reference live at
-[o-lib.github.io/parsecore-js](https://o-lib.github.io/parsecore-js/).
 
 ### Licence
 
