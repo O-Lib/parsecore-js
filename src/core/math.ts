@@ -388,3 +388,15 @@ export function erfInv(x: number): number {
 
     return sign * (Math.sqrt(base) + c);
 }
+
+/**
+ * Sanitizes an optional numeric count to a finite non-negative number,
+ * falling back to `fallback` when `value` is `undefined`, `NaN`, or `±Infinity`.
+ *
+ * @param value - Optional numeric input to sanitize.
+ * @param fallback - Value returned when `value` is missing or non-finite (default `0`).
+ * @returns `Math.max(0, value)` if finite, otherwise `fallback`.
+ */
+export function nonNeg(value: number | undefined, fallback = 0): number {
+    return value !== undefined && Number.isFinite(value) ? Math.max(0, value) : fallback;
+}
