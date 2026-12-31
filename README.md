@@ -158,11 +158,11 @@ what you want for a graph. The skills use different scales, so you can't compare
 
 #### Saving maps
 
-Read the map with `"full"` first. `"fast"` skips the title, the colours and everything else that pp doesn't need, so they
+Read the map with `"full"` first. `"fast"` skips the title, the colours and everything else that pp doesn't need, so
+they
 would be missing in the new file.
 
 ```ts
-import {Beatmap} from "parsecore-js";
 import {readBeatmapFile, writeBeatmapFile} from "parsecore-js/node";
 
 const full = await readBeatmapFile("./map.osu", "full");
@@ -171,7 +171,8 @@ const osuText = full.encode();
 await writeBeatmapFile("./map-v128.osu", full);
 ```
 
-Storyboards are not kept. Maps from before file version 8 can get slightly different stars, because the new format counts
+Storyboards are not kept. Maps from before file version 8 can get slightly different stars, because the new format
+counts
 their slider ticks in another way. In our tests that was 0.001 stars at most.
 
 #### Maps from strangers
@@ -182,15 +183,16 @@ files too.
 
 ### Accuracy
 
-We compared ParseCore-JS with the game itself, osu! 2026.1204.0. These are stars, their parts, pp and its parts, for real
+We compared ParseCore-JS with the game itself, osu! 2026.1204.0. These are stars, their parts, pp and its parts, for
+real
 maps with all kinds of mods and scores:
 
-| | Cases | Values | Different |
-|---|---|---|---|
-| osu! | 117 | 3,177 | 0 |
-| taiko | 117 | 1,638 | 0 |
-| catch | 99 | 594 | 0 |
-| mania | 104 | 728 | 0 |
+|       | Cases | Values | Different |
+|-------|-------|--------|-----------|
+| osu!  | 117   | 3,177  | 0         |
+| taiko | 117   | 1,638  | 0         |
+| catch | 99    | 594    | 0         |
+| mania | 104   | 728    | 0         |
 
 Of these 6,137 values, 5,661 are the same down to the last bit. The others differ somewhere after the 14th digit. The
 biggest difference in pp was 0.0000000000004.
@@ -205,31 +207,32 @@ stars and pp.
 These are averages over the 36 maps in `beatmaps/`, compared with our first JavaScript version. We measured them with
 Node.js 24, and the four modes include reading the map:
 
-| | Before | Now | |
-|---|---|---|---|
-| read | 3.25 ms | 0.77 ms | 4.2x |
-| osu! | 24.56 ms | 9.15 ms | 2.7x |
-| taiko | 2.40 ms | 0.79 ms | 3.1x |
-| catch | 2.87 ms | 0.74 ms | 3.9x |
-| mania | 5.19 ms | 1.58 ms | 3.3x |
+|       | Before   | Now     |      |
+|-------|----------|---------|------|
+| read  | 3.25 ms  | 0.77 ms | 4.2x |
+| osu!  | 24.56 ms | 9.15 ms | 2.7x |
+| taiko | 2.40 ms  | 0.79 ms | 3.1x |
+| catch | 2.87 ms  | 0.74 ms | 3.9x |
+| mania | 5.19 ms  | 1.58 ms | 3.3x |
 
 osu! looks slow here because one of its 14 maps is an hour long.
 
 ### Coming from the first version
 
-| Before | Now |
-|---|---|
-| `BeatmapDecoder.fromText(text)` | `new Beatmap(text, "full")` |
-| `BeatmapDecoder.fromPath(path)` | `readBeatmapFile(path, "full")` from `parsecore-js/node` |
-| `new OsuModHidden()`, `new OsuModDoubleTime()` | `"HDDT"` |
-| `WorkingBeatmap`, `OsuDifficultyCalculator` | `new Difficulty({mods}).calculate(beatmap)` |
-| `ScoreInfo`, `HitResult` | an object like `{n100: 5, misses: 2}` |
-| `OsuPerformanceCalculator` | `new Performance(difficulty).calculate(score)` |
-| `BeatmapEncoder` | `beatmap.encode()` |
+| Before                                         | Now                                                      |
+|------------------------------------------------|----------------------------------------------------------|
+| `BeatmapDecoder.fromText(text)`                | `new Beatmap(text, "full")`                              |
+| `BeatmapDecoder.fromPath(path)`                | `readBeatmapFile(path, "full")` from `parsecore-js/node` |
+| `new OsuModHidden()`, `new OsuModDoubleTime()` | `"HDDT"`                                                 |
+| `WorkingBeatmap`, `OsuDifficultyCalculator`    | `new Difficulty({mods}).calculate(beatmap)`              |
+| `ScoreInfo`, `HitResult`                       | an object like `{n100: 5, misses: 2}`                    |
+| `OsuPerformanceCalculator`                     | `new Performance(difficulty).calculate(score)`           |
+| `BeatmapEncoder`                               | `beatmap.encode()`                                       |
 
 ### What it doesn't do
 
-ParseCore doesn't handle gameplay, skins or anything online. You can pass `WU`, `WD`, `AS`, `RD` and `TP`, but they don't
+ParseCore doesn't handle gameplay, skins or anything online. You can pass `WU`, `WD`, `AS`, `RD` and `TP`, but they
+don't
 change the values, although the game speeds these maps up, slows them down or shuffles them.
 
 ### Contributing
@@ -246,11 +249,12 @@ npm run build       # Build ESM + CJS + type declarations (tsdown)
 ```
 
 Guides and the API reference live at
-[parsecore.js-docs.com](https://parsercore.js-docs.com).
+[parsecore.js-docs.com](https://parsecore.js-docs.com).
 
 ### Licence
 
-MIT, see [LICENSE](LICENSE). The formulas and constants come from osu!, see [THIRD_PARTY.md](THIRD_PARTY.md). ParseCore is
+MIT, see [LICENSE](LICENSE). The formulas and constants come from osu!, see [THIRD_PARTY.md](THIRD_PARTY.md). ParseCore
+is
 not affiliated with ppy.
 
 The maps in `beatmaps/` belong to their mappers. They are only here so that the tests have something real to check.
