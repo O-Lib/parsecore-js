@@ -3,21 +3,32 @@
   "version": "1.0.0",
   "description": "A JavaScript library for osu! beatmaps: parsing, mods, star rating and performance points.",
   "type": "module",
+  "sideEffects": false,
   "files": [
     "dist"
   ],
   "main": "dist/index.cjs",
-  "module": "dist/index.js",
-  "types": "dist/index.d.ts",
+  "module": "dist/index.mjs",
+  "types": "dist/index.d.mts",
   "exports": {
     ".": {
       "import": {
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
       },
       "require": {
         "types": "./dist/index.d.cts",
         "default": "./dist/index.cjs"
+      }
+    },
+    "./node": {
+      "import": {
+        "types": "./dist/node.d.mts",
+        "default": "./dist/node.mjs"
+      },
+      "require": {
+        "types": "./dist/node.d.cts",
+        "default": "./dist/node.cjs"
       }
     },
     "./package.json": "./package.json"
@@ -26,16 +37,16 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsdown src/index.ts --format cjs,esm --dts --clean",
+    "build": "tsdown src/index.ts src/node.ts --format cjs,esm --dts --clean",
     "prepublishOnly": "npm run lint && npm test && npm run build",
     "test": "vitest run",
     "test:parser": "vitest run tests/Parser.test.ts",
-    "test:ruleset": "vitest run tests/Ruleset.test.ts",
-    "test:rulesetOsu": "vitest run tests/RulesetOsu.test.ts",
-    "test:rulesetTaiko": "vitest run tests/RulesetTaiko.test.ts",
-    "test:rulesetCatch": "vitest run tests/RulesetCatch.test.ts",
-    "test:rulesetMania": "vitest run tests/RulesetMania.test.ts",
-    "test:utils": "vitest run tests/Utils.test.ts",
+    "test:core": "vitest run tests/Core.test.ts",
+    "test:api": "vitest run tests/Api.test.ts",
+    "test:osu": "vitest run tests/Osu.test.ts",
+    "test:taiko": "vitest run tests/Taiko.test.ts",
+    "test:catch": "vitest run tests/Catch.test.ts",
+    "test:mania": "vitest run tests/Mania.test.ts",
     "test:watch": "vitest",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
@@ -52,23 +63,23 @@
     "pp",
     "star-rating"
   ],
-  "author": "DevilPedrow <devilpedrow@olib.dev>",
+  "author": "DevilPedrow <devilpedrow@o-lib.dev>",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://github.com/O-Lib/parsecore-js.git"
   },
-  "homepage": "https://github.com/O-Lib/parsecore-js#readme",
+  "homepage": "https://o-lib.dev/js",
   "bugs": {
     "url": "https://github.com/O-Lib/parsecore-js/issues"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.4",
     "@types/node": "^26.6.6",
+    "@vitest/coverage-v8": "^5.1.2",
     "knip": "^6.48.0",
     "tsdown": "^0.23.10",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.0",
-    "@vitest/coverage-v8": "^5.1.2"
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.0"
   }
 }

@@ -2,7 +2,7 @@ name: ParseCore Bot Semver label
 
 on:
   pull_request_target:
-    types: [opened, edited, synchronize, reopened]
+    types: [ opened, edited, synchronize, reopened ]
 
 permissions:
   contents: read
@@ -16,28 +16,27 @@ jobs:
   label:
     name: Apply semver label
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     if: ${{ !endsWith(github.event.pull_request.user.login, '[bot]') }}
     steps:
       - name: Mint app token
         id: app-token
-        continue-on-error: true
-        uses: actions/create-github-app-token@v1
+        continue-on-error: true # without the app, the usual token is used
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Verify the mapping
-        run: node .github/parsecore-bot/semver_label.ts --self-test
+        run: uv run --script .github/parsecore-bot/semver_label.py --self-test
 
       - name: Apply label
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: node .github/parsecore-bot/semver_label.ts
+        run: uv run --script .github/parsecore-bot/semver_label.py

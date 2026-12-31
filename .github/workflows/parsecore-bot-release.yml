@@ -17,26 +17,25 @@ jobs:
   release-pr:
     name: Propose release
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Mint app token
         id: app-token
-        continue-on-error: true
-        uses: actions/create-github-app-token@v1
+        continue-on-error: true # without the app, the usual token is used
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       - name: Verify the logic
-        run: node .github/parsecore-bot/release_pr.ts --self-test
+        run: uv run --script .github/parsecore-bot/release_pr.py --self-test
 
       - name: Open or update the release PR
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
-        run: node .github/parsecore-bot/release_pr.ts
+        run: uv run --script .github/parsecore-bot/release_pr.py
