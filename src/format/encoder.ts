@@ -270,8 +270,9 @@ function writeTimingPoints(lines: string[], bm: BeatmapData, modeId: number): vo
 
         // Emit an inherited (green) line with `-100 / sv` only if any field differs from `last`.
         if (!isSnapshotEqual(current, last)) {
+            const inheritedBl = current.sv > 0 ? -100 / current.sv : -100;
             lines.push(
-                `${t},${-100 / current.sv},${current.meter},${current.bank},${current.customBank},${current.volume},0,${current.effects}`
+                `${t},${inheritedBl},${current.meter},${current.bank},${current.customBank},${current.volume},0,${current.effects}`
             );
             last = current;
         }
@@ -523,13 +524,19 @@ function formatSliderPath(obj: SliderObject, ox: number, oy: number): string {
         }
     }
 
+    if (anchors.length <= 1) {
+        if (out.endsWith("|"))
+            out = out.slice(0, -1);
+        out += ",";
+    }
+
     const spans = obj.repeats + 1;
     const dist = obj.expectedDistance ?? getSliderCurve(obj, false).distance;
     out += `${spans},${dist},`;
 
     // Edge hit-sound flags (`spans + 1` nodes: head, each repeat edge, and tail).
     const nodeSamples = obj.nodeSamples;
-    const nodeSoundFlags = obj.nodeSoundFlags
+    const nodeSoundFlags = obj.nodeSoundFlags;
     for (let i = 0; i <= spans; i++) {
         const nodeSound = nodeSamples && i < nodeSamples.length
             ? samplesToSoundFlags(nodeSamples[i])
