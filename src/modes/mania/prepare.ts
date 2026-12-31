@@ -24,6 +24,7 @@
 import {bankersRound, clamp} from "../../core/math";
 import {hasMod, ModFlag, type ResolvedMods} from "../../core/mods";
 import {createXorshift} from "../../core/prng";
+import {beatLengthAt} from "../../core/search.ts";
 import type {BeatmapData} from "../../core/types";
 import {
     emitCirclePattern,
@@ -188,11 +189,86 @@ export function prepareManiaBeatmap(beatmap: BeatmapData, mods: ResolvedMods): M
         }
     }
 
+    let outCols = ctx.out.columns;
+    let outStarts = ctx.out.startTimes;
+    let outEnds = ctx.out.endTimes;
+    let outHolds = ctx.out.isHolds;
+
+    if (hasMod(mods, ModFlag.HO)) {
+        const cols = ctx.out.columns;
+        const starts = ctx.out.startTimes;
+        const holds = ctx.out.isHolds;
+        const n = cols.length;
+
+        const nextCols: number[] = [];
+        const nextStarts: number[] = [];
+        const nextEnds: number[] = [];
+        const nextHolds: number[] = [];
+
+        for (let i = 0; i < n; i++) {
+            if (holds[i] === 0) {
+                nextCols.push(cols[i]);
+                nextStarts.push(starts[i]);
+                nextEnds.push(starts[i]);
+                nextHolds.push(0);
+            }
+        }
+        for (let i = 0; i < n; i++) {
+            if (holds[i] !== 0) {
+                nextCols.push(cols[i]);
+                nextStarts.push(starts[i]);
+                nextEnds.push(starts[i]);
+                nextHolds.push(0);
+            }
+        }
+
+        outCols = nextCols;
+        outStarts = nextStarts;
+        outEnds = nextEnds;
+        outHolds = nextHolds;
+    } else if (hasMod(mods, ModFlag.IN)) {
+        const cols = ctx.out.columns;
+        const starts = ctx.out.startTimes;
+        const n = cols.length;
+
+        const byCol = new Map<number, number[]>();
+        for (let i = 0; i < n; i++) {
+            let list = byCol.get(cols[i]);
+            if (list === undefined) {
+                list = [];
+                byCol.set(cols[i], list);
+            }
+            list.push(starts[i]);
+        }
+
+        const nextCols: number[] = [];
+        const nextStarts: number[] = [];
+        const nextEnds: number[] = [];
+        const nextHolds: number[] = [];
+
+        for (const [col, times] of byCol) {
+            times.sort((a, b) => a - b);
+            for (let i = 0; i < times.length - 1; i++) {
+                const start = times[i];
+                const nextStart = times[i + 1];
+                const rawDuration = nextStart - start;
+                const beatLen = beatLengthAt(beatmap.timing, nextStart);
+                const duration = Math.max(rawDuration / 2, rawDuration - beatLen / 4);
+
+                nextCols.push(col);
+                nextStarts.push(start);
+                nextEnds.push(start + duration);
+                nextHolds.push(1);
+            }
+        }
+
+        outCols = nextCols;
+        outStarts = nextStarts;
+        outEnds = nextEnds;
+        outHolds = nextHolds;
+    }
+
     // --- Stage 4: Pack emitted objects into start-time-sorted SoA typed arrays and tally combo ---
-    const outCols = ctx.out.columns;
-    const outStarts = ctx.out.startTimes;
-    const outEnds = ctx.out.endTimes;
-    const outHolds = ctx.out.isHolds;
     const count = outCols.length;
 
     let sorted = true;
