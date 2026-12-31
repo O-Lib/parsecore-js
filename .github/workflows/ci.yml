@@ -1,0 +1,124 @@
+name: CI
+
+on:
+  push:
+    branches: [ master, pp-dev ]
+    paths: &code
+      - 'src/**'
+      - 'tests/**'
+      - 'beatmaps/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig.json'
+      - 'biome.json'
+      - 'knip.json'
+      - 'vitest.config.ts'
+      - '.github/workflows/ci.yml'
+  pull_request:
+    paths: *code
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }}, ${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-latest ]
+        node: [ '22', '24' ]
+        include:
+          - { os: windows-latest, node: '24' }
+          - { os: macos-latest, node: '24' }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build the package
+        run: npm run build
+
+      - name: Look for every file that package.json promises
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const pkg = require("./package.json");
+            const paths = new Set([pkg.main, pkg.module, pkg.types]);
+            const collect = value => typeof value === "string" ? paths.add(value) : Object.values(value).forEach(collect);
+            collect(pkg.exports);
+            const missing = [...paths].filter(path => !fs.existsSync(path));
+            if (missing.length > 0) {
+              console.log("::error::package.json points to files that the build does not make: " + missing.join(", "));
+              process.exit(1);
+            }
+            console.log(paths.size + " files are there.");
+          '
+
+  lint:
+    name: Biome, tsc & knip
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check for lint findings
+        run: npm run lint
+
+      - name: Check the types
+        run: npm run typecheck
+
+      - name: Look for unused code
+        run: npm run clean_check
+
+  guard:
+    name: No dependencies, a licence in every file
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Look for the licence
+        run: |
+          missing="$(git ls-files 'src/*.ts' | xargs grep -L 'Copyright (c) 2026-Present O!Lib' || true)"
+          if [ -n "$missing" ]; then
+            echo "::error::These files don't start with our licence:" $missing
+            exit 1
+          fi
+
+      - name: Look for dependencies
+        run: |
+          node -e '
+            const {dependencies, peerDependencies, optionalDependencies} = require("./package.json");
+            if (Object.keys({...dependencies, ...peerDependencies, ...optionalDependencies}).length > 0) {
+              console.log("::error::ParseCore has no dependencies.");
+              process.exit(1);
+            }
+          '

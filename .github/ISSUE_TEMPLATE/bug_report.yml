@@ -1,0 +1,58 @@
+name: Bug report
+description: Report an error, a map that is read or written incorrectly, or other unexpected behavior.
+labels: ["Type: Bug", "Status: Needs Triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If the stars or pp are wrong, please use the **Wrong stars or pp** form instead.
+
+        If a map can make ParseCore-JS crash, hang or use far too much memory, please don't report it here. Email [security@o-lib.dev](mailto:security@o-lib.dev) as described in our [security policy](https://github.com/O-Lib/parsecore-js/blob/master/SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe what you expected and what ParseCore-JS did instead.
+      placeholder: Reading this map throws an error, but osu! loads it fine.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Code to reproduce the issue
+      description: Please keep the example as short as possible.
+      render: ts
+      placeholder: |
+        import {readBeatmapFile} from "parsecore-js/node";
+
+        const beatmap = await readBeatmapFile("map.osu", "fast");
+    validations:
+      required: true
+  - type: textarea
+    id: beatmap
+    attributes:
+      label: Beatmap
+      description: If the issue only affects certain maps, link one of them. If it isn't on the osu! website, attach the `.osu` file as a ZIP.
+      placeholder: https://osu.ppy.sh/beatmaps/5514993
+  - type: textarea
+    id: traceback
+    attributes:
+      label: Error message and stack trace
+      description: If you got an error, paste all of it.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: ParseCore-JS version
+      description: Run `npm ls parsecore-js` to find it.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Runtime and operating system
+      description: Tell us where your code runs, for example Node.js, Bun, Deno or a browser, and which version it is.
+      placeholder: Node.js 22.18.0, Windows 11
+    validations:
+      required: true
