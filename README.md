@@ -4,11 +4,11 @@
 
 **A JavaScript library for osu! beatmaps: parsing, mods, star rating and performance points.**
 
-[![NPM Version](https://img.shields.io/npm/v/parsecore-js?style=for-the-badge&color=pink)](https://www.npmjs.com/package/parsecore-js)
-[![NPM Downloads](https://img.shields.io/npm/dt/parsecore-js?style=for-the-badge&color=purple)](https://www.npmjs.com/package/parsecore-js)
-[![Node.js](https://img.shields.io/node/v/parsecore-js?style=for-the-badge&color=blue)](https://www.npmjs.com/package/parsecore-js)
+[![NPM Version](https://img.shields.io/npm/v/@o-lib/parsecore?style=for-the-badge&color=pink)](https://www.npmjs.com/package/@o-lib/parsecore)
+[![NPM Downloads](https://img.shields.io/npm/dt/@o-lib/parsecore?style=for-the-badge&color=purple)](https://www.npmjs.com/package/@o-lib/parsecore)
+[![Node.js](https://img.shields.io/node/v/@o-lib/parsecore?style=for-the-badge&color=blue)](https://www.npmjs.com/package/@o-lib/parsecore)
 [![License](https://img.shields.io/github/license/O-Lib/parsecore-js?style=for-the-badge&color=green)](LICENSE)
-[![Docs](https://img.shields.io/badge/docs-docusaurus-61dafb?style=for-the-badge&logo=docusaurus)](https://parsercore.js-docs.com)
+[![Docs](https://img.shields.io/badge/docs-typedoc-61dafb?style=for-the-badge&logo=typescript)](https://o-lib.github.io/parsecore-js/)
 [![CI](https://img.shields.io/github/actions/workflow/status/O-Lib/parsecore-js/ci.yml?branch=master&style=for-the-badge&logo=githubactions&logoColor=white&label=tests)](https://github.com/O-Lib/parsecore-js/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/discord/1499516844711608350?style=for-the-badge&logo=discord&label=discord&color=5865F2)](https://discord.gg/9p7whE7QxQ)
 
@@ -40,7 +40,7 @@ ParseCore also exists [for Rust](https://github.com/O-Lib/parsecore-rust) and
 ParseCore needs Node.js 22 or newer if you run it in Node.
 
 ```bash
-npm install parsecore-js
+npm install @o-lib/parsecore
 ```
 
 It comes with types, and works with both `import` and `require`.
@@ -48,7 +48,7 @@ It comes with types, and works with both `import` and `require`.
 ### Quick start
 
 ```ts
-import {Beatmap, Difficulty, Performance} from "parsecore-js";
+import {Beatmap, Difficulty, Performance} from "@o-lib/parsecore";
 
 // Use "fast" when you only need difficulty/PP (skips metadata, editor, colours, and audio samples).
 // Use "full" when you need metadata, editor settings, colours, or re-encoding.
@@ -78,8 +78,8 @@ In osu! you can also pass the accuracy yourself. It goes from 0 to 1, so 98.5% i
 Everything that touches your disk is in `parsecore-js/node`, so the rest also works in a browser:
 
 ```ts
-import {Difficulty, Performance} from "parsecore-js";
-import {readBeatmapFile, readBeatmapFileSync} from "parsecore-js/node";
+import {Difficulty, Performance} from "@o-lib/parsecore";
+import {readBeatmapFile, readBeatmapFileSync} from "@o-lib/parsecore/node";
 
 const beatmap = await readBeatmapFile("./map.osu", "fast");
 // or synchronous:
@@ -163,7 +163,7 @@ they
 would be missing in the new file.
 
 ```ts
-import {readBeatmapFile, writeBeatmapFile} from "parsecore-js/node";
+import {readBeatmapFile, writeBeatmapFile} from "@o-lib/parsecore/node";
 
 const full = await readBeatmapFile("./map.osu", "full");
 const osuText = full.encode();
@@ -234,10 +234,11 @@ npm run typecheck   # Strict TypeScript check
 npm run lint        # Biome lint & import sorting
 npm run clean_check # Unused files/exports check (Knip)
 npm run build       # Build ESM + CJS + type declarations (tsdown)
+npm run docs        # Generate API documentation (TypeDoc) 
 ```
 
 Guides and the API reference live at
-[parsecore.js-docs.com](https://parsecore.js-docs.com).
+[o-lib.github.io/parsecore-js](https://o-lib.github.io/parsecore-js/).
 
 ### Licence
 
