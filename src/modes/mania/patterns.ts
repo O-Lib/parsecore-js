@@ -178,7 +178,10 @@ export function emitPassThroughObject(ctx: ManiaConverterContext, obj: MapObject
         ctx.out.isHolds.push(1);
     } else if (obj.kind === "slider") {
         const curve = getSliderCurve(obj, false);
-        const duration = (obj.repeats + 1) * curve.distance;
+        const beatLength = beatLengthAt(ctx.beatmap.timing, obj.startTime);
+        const sv = clamp(obj.sliderVelocity, 0.1, 10);
+        const velocity = (100 * ctx.beatmap.difficulty.sliderMultiplier * sv) / beatLength;
+        const duration = ((obj.repeats + 1) * curve.distance) / velocity;
         ctx.out.columns.push(column);
         ctx.out.startTimes.push(obj.startTime);
         ctx.out.endTimes.push(obj.startTime + duration);
@@ -280,7 +283,9 @@ export function emitSliderPattern(
 
     // Match osu! C# DistanceObjectPatternGenerator integer truncation for start/end/segment times.
     const rawBeatLength = beatLengthAt(timing, obj.startTime);
-    const beatLength = adjustedBeatLength(obj.sliderVelocity, rawBeatLength, "mania");
+    const beatLength = adjustedBeatLength(
+        clamp(obj.sliderVelocity, 0.1, 10), rawBeatLength, "mania"
+    );
     const spanCount = obj.repeats + 1;
     const startTime = toInt32(bankersRound(obj.startTime));
     const dist = obj.expectedDistance ?? 0;

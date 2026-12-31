@@ -134,7 +134,10 @@ export function prepareCatchStage(beatmap: BeatmapData, mods: ResolvedMods): Cat
                 (BASE_SCORING_DISTANCE * eff.sliderMultiplier) /
                 adjustedBeatLength(sv, beatLen, "catch");
 
-            const tickDistMult = isPreV8 ? 1 / sliderVelocityAt(timing, obj.startTime) : 1;
+            const tickDistMult = isPreV8
+                ? 1 / clamp(sliderVelocityAt(timing, obj.startTime), 0.1, 10)
+                : 1;
+
             const tickDistance = ((velocity * beatLen) / eff.sliderTickRate) * tickDistMult;
 
             const spans = obj.repeats + 1;
