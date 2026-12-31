@@ -87,6 +87,10 @@ export const ModFlag = {
     MG: 1 << 19,
     /** Dual Stages (`DS`, osu!mania). */
     DS: 1 << 20,
+    /** Hold Off (`HO`, osu!mania). */
+    HO: 1 << 21,
+    /** Invert (`IN`, osu!mania). */
+    IN: 1 << 22
 } as const;
 /** Bitmask flag value from {@link ModFlag}. */
 export type ModFlag = (typeof ModFlag)[keyof typeof ModFlag]
@@ -125,29 +129,29 @@ export interface ClassicSettings {
  */
 export type ModSpec =
     | {
-        /** Speed-up rate mod acronym (`"DT"` or `"NC"`). */
-        readonly acronym: "DT" | "NC";
-        /** Custom playback speed multiplier (defaults to `1.5`, clamped to `[1.01, 2]`). */
-        readonly speedChange?: number;
-    }
+    /** Speed-up rate mod acronym (`"DT"` or `"NC"`). */
+    readonly acronym: "DT" | "NC";
+    /** Custom playback speed multiplier (defaults to `1.5`, clamped to `[1.01, 2]`). */
+    readonly speedChange?: number;
+}
     | {
-        /** Slow-down rate mod acronym (`"HT"` or `"DC"`). */
-        readonly acronym: "HT" | "DC";
-        /** Custom playback speed multiplier (defaults to `0.75`, clamped to `[0.5, 0.99]`). */
-        readonly speedChange?: number;
-    }
+    /** Slow-down rate mod acronym (`"HT"` or `"DC"`). */
+    readonly acronym: "HT" | "DC";
+    /** Custom playback speed multiplier (defaults to `0.75`, clamped to `[0.5, 0.99]`). */
+    readonly speedChange?: number;
+}
     | ({
-        /** Difficulty Adjust mod acronym (`"DA"`). */
-        readonly acronym: "DA";
-    } & DifficultyAdjustSettings)
+    /** Difficulty Adjust mod acronym (`"DA"`). */
+    readonly acronym: "DA";
+} & DifficultyAdjustSettings)
     | ({
-        /** Classic mod acronym (`"CL"`). */
-        readonly acronym: "CL";
-    } & ClassicSettings)
+    /** Classic mod acronym (`"CL"`). */
+    readonly acronym: "CL";
+} & ClassicSettings)
     | {
-        /** Any mod acronym that does not accept custom settings. */
-        readonly acronym: Exclude<ModAcronym, "DT" | "NC" | "HT" | "DC" | "DA" | "CL">;
-    };
+    /** Any mod acronym that does not accept custom settings. */
+    readonly acronym: Exclude<ModAcronym, "DT" | "NC" | "HT" | "DC" | "DA" | "CL">;
+};
 
 /**
  * Flexible mod input accepted by difficulty and performance APIs:
@@ -342,7 +346,7 @@ export function resolveMods(input: ModInput | undefined, mode: GameMode): Resolv
                 // Float32 clamping matches osu!lazer ModDifficultyAdjust bindable ranges.
                 difficultyAdjust = {
                     cs: spec.cs !== undefined ? clamp(Math.fround(spec.cs), 0, 11) : undefined,
-                    ar: spec.ar !== undefined ? clamp(Math.fround(spec.ar), -10, 11) : undefined,
+                    ar: spec.ar !== undefined ? clamp(Math.fround(spec.ar), mode === "catch" ? 0 : -10, 11) : undefined,
                     od: spec.od !== undefined ? clamp(Math.fround(spec.od), 0, 11) : undefined,
                     hp: spec.hp !== undefined ? clamp(Math.fround(spec.hp), 0, 11) : undefined,
                     hardRockOffsets: spec.hardRockOffsets
@@ -373,6 +377,16 @@ export function resolveMods(input: ModInput | undefined, mode: GameMode): Resolv
 
             case "DS":
                 bits |= ModFlag.DS;
+                applied.push(spec);
+                break;
+
+            case "HO":
+                bits |= ModFlag.HO;
+                applied.push(spec);
+                break;
+
+            case "IN":
+                bits |= ModFlag.IN;
                 applied.push(spec);
                 break;
 
@@ -540,6 +554,9 @@ function parseAcronymString(raw: string): ModSpec[] {
  * entries, resolving composite legacy bits (PF over SD, NC over DT, CN over AT).
  */
 function decodeLegacyBits(mask: number): ModSpec[] {
+    if (!Number.isInteger(mask) || mask < 0 || mask > 0x7fffffff)
+        throw new RangeError(`Invalid legacy mod bitmask: ${mask}`);
+
     const out: ModSpec[] = [];
     if ((mask & 1) !== 0)
         out.push({acronym: "NF"});
@@ -586,27 +603,29 @@ function decodeLegacyBits(mask: number): ModSpec[] {
         out.push({acronym: "RD"});
     if ((mask & 8388608) !== 0)
         out.push({acronym: "TP"});
+    if ((mask & 33554432) !== 0)
+        out.push({acronym: "DS"});
     if ((mask & 1073741824) !== 0)
         out.push({acronym: "MR"});
 
     // Mania key-count legacy flags are non-contiguous and mutually exclusive.
     if ((mask & 67108864) !== 0)
         out.push({acronym: "1K"});
-    else if ((mask & 268435456) !== 0)
+    if ((mask & 268435456) !== 0)
         out.push({acronym: "2K"});
-    else if ((mask & 134217728) !== 0)
+    if ((mask & 134217728) !== 0)
         out.push({acronym: "3K"});
-    else if ((mask & 32768) !== 0)
+    if ((mask & 32768) !== 0)
         out.push({acronym: "4K"});
-    else if ((mask & 65536) !== 0)
+    if ((mask & 65536) !== 0)
         out.push({acronym: "5K"});
-    else if ((mask & 131072) !== 0)
+    if ((mask & 131072) !== 0)
         out.push({acronym: "6K"});
-    else if ((mask & 262144) !== 0)
+    if ((mask & 262144) !== 0)
         out.push({acronym: "7K"});
-    else if ((mask & 524288) !== 0)
+    if ((mask & 524288) !== 0)
         out.push({acronym: "8K"});
-    else if ((mask & 16777216) !== 0)
+    if ((mask & 16777216) !== 0)
         out.push({acronym: "9K"});
 
     if ((mask & 536870912) !== 0)
