@@ -298,5 +298,10 @@ function toStrictNumber(raw: string): number {
             throw new Error("Not a number.")
     }
 
-    return Number(raw.slice(start, end))
+    const token = raw.slice(start, end)
+    const value = Number(token)
+    if (Number.isNaN(value) && token.toLowerCase() !== "nan")
+        throw new Error("Not a number.")
+
+    return value
 }
