@@ -21,6 +21,7 @@
 // SOFTWARE.
 //
 
+import {toInt32} from "../../core/math.ts";
 import {hasMod, ModFlag, type ModInput, type ResolvedMods, resolveMods} from "../../core/mods";
 import type {BeatmapData} from "../../core/types";
 import {buildOsuDifficultyAttributes} from "./difficulty";
@@ -240,7 +241,8 @@ export function createOsuGradualDifficulty(
 
     /** Skips `skip` hit objects (clamped to int32 >= 0) and snapshots the following object. */
     function nth(skip: number): OsuDifficultyAttributes | undefined {
-        const steps = Math.max(0, skip | 0);
+        const remaining = total - cursor;
+        const steps = Number.isNaN(skip) ? 0 : Math.min(remaining, Math.max(0, toInt32(skip)));
         for (let i = 0; i < steps; i++) {
             if (!advanceOne())
                 return undefined;

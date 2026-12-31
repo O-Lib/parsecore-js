@@ -21,6 +21,7 @@
 // SOFTWARE.
 //
 
+import {toInt32} from "../../core/math.ts";
 import {type ModInput, type ResolvedMods, resolveMods} from "../../core/mods";
 import type {BeatmapData} from "../../core/types";
 import {buildCatchDifficultyAttributes} from "./difficulty";
@@ -195,7 +196,8 @@ export function createCatchGradualDifficulty(
 
     /** Skips `skip` palpable objects and returns the snapshot for the following object. */
     function nth(skip: number): CatchDifficultyAttributes | undefined {
-        const steps = Math.max(0, skip | 0);
+        const remaining = total - cursor;
+        const steps = Number.isNaN(skip) ? 0 : Math.min(remaining, Math.max(0, toInt32(skip)));
         for (let i = 0; i < steps; i++) {
             if (!advanceOne())
                 return undefined;

@@ -21,6 +21,7 @@
 // SOFTWARE.
 //
 
+import {toInt32} from "../../core/math.ts";
 import {type ModInput, type ResolvedMods, resolveMods} from "../../core/mods";
 import type {BeatmapData} from "../../core/types";
 import {buildTaikoDifficultyAttributes} from "./difficulty";
@@ -179,7 +180,8 @@ export function createTaikoGradualDifficulty(
 
     /** Skips `skip` objects and returns the snapshot for the following object, or `undefined`. */
     function nth(skip: number): TaikoDifficultyAttributes | undefined {
-        const steps = Math.max(0, skip | 0);
+        const remaining = total - cursor;
+        const steps = Number.isNaN(skip) ? 0 : Math.min(remaining, Math.max(0, toInt32(skip)));
         for (let i = 0; i < steps; i++) {
             if (!advanceOne())
                 return undefined;
