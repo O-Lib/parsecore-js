@@ -189,7 +189,7 @@ export function parseBeatmap(input: string | Uint8Array, options?: ParseOptions)
     let sliderVelocityPresets: number[] = [0.75, 1, 1.5];
 
     const comboColours: ColorRGBA[] = [];
-    const customColours: Record<string, ColorRGBA> = {};
+    const customColours: Record<string, ColorRGBA> = Object.create(null);
 
     const breaks: BreakSpan[] = [];
     const rawObjects: MutableObject[] = [];
@@ -636,7 +636,7 @@ export function parseBeatmap(input: string | Uint8Array, options?: ParseOptions)
 
                     if (comboIndex !== undefined && comboIndex >= 1 && comboIndex <= MAX_COMBO_COLOURS)
                         comboColours.push(color);
-                    else
+                    else if (key !== "__proto__" && key !== "constructor" && key !== "prototype")
                         customColours[key] = color;
 
                     break;
@@ -713,14 +713,14 @@ export function parseBeatmap(input: string | Uint8Array, options?: ParseOptions)
                                 repeats = 0;
                         }
 
-                        const nodeCount = repeats + 2
-                        let nodeSoundFlags: number[] | undefined
+                        const nodeCount = repeats + 2;
+                        let nodeSoundFlags: number[] | undefined;
 
                         if (parts.length > 8 && parts[8].length > 0) {
-                            nodeSoundFlags = new Array<number>(nodeCount).fill(soundFlags)
-                            const adds = parts[8].split("|")
+                            nodeSoundFlags = new Array<number>(nodeCount).fill(soundFlags);
+                            const adds = parts[8].split("|");
                             for (let i = 0; i < nodeCount && i < adds.length; i++)
-                                nodeSoundFlags[i] = tryReadInt32(adds[i]) ?? 0
+                                nodeSoundFlags[i] = tryReadInt32(adds[i]) ?? 0;
                         }
 
                         const obj: MutableObject = {
@@ -1159,6 +1159,9 @@ function parseSliderAnchors(raw: string, originX: number, originY: number, forma
             }
         } else {
             const colon = token.indexOf(":");
+            if (colon === -1)
+                throw new Error(`Invalid slider anchor: ${token}`);
+
             const rx = readFloat32(token.slice(0, colon), MAX_COORDINATE_VALUE);
             const ry = readFloat32(token.slice(colon + 1), MAX_COORDINATE_VALUE);
             const vx = formatVersion >= FIRST_LAZER_VERSION ? rx : rx | 0;
@@ -1175,7 +1178,7 @@ function parseSliderAnchors(raw: string, originX: number, originY: number, forma
 
     for (let s = 0; s < segTypes.length; s++) {
         const start = segStarts[s];
-        const hasNext = s < segTypes.length - 1;
+        const hasNext = s < segTypes.length - 1 && segStarts[s + 1] < px.length;
         const end = hasNext ? segStarts[s + 1] : px.length;
 
         const segLen = end - start;
