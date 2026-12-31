@@ -169,11 +169,13 @@ export function evaluateFlowAim(
     if (hasCurAngle)
         flow += curVel * angleAcuteness(curAngle) * overlapWeight;
 
+    // Re-evaluate curVel without preceding slider travel so velocity diffs compare jump-to-jump.
+    if (withSliders)
+        curVel = curDist / curDt;
+
     // 4. Add velocity-change bonus and optional slider travel contribution, then shape with power/taper.
     const maxVel = Math.max(prevVel, curVel);
     if (maxVel !== 0) {
-        // Re-evaluate curVel without preceding slider travel so velocity diffs compare jump-to-jump.
-        if (withSliders) curVel = curDist / curDt;
         const velDiff = Math.abs(prevVel - curVel);
         const distRatio = smoothstep(velDiff / Math.max(prevVel, curVel), 0, 1);
         const overlapVelBuff = Math.min(
@@ -288,11 +290,11 @@ export function evaluateSnapAim(
         snap += wiggleBonus * 1.02;
     }
 
+    if (withSliders)
+        curVel = curDist / curDt;
+
     // 3. Velocity-change bonus, slider travel bonus, small-circle scaling, and decay compensation.
     if (Math.max(prevVel, curVel) !== 0) {
-        if (withSliders)
-            curVel = curDist / curDt;
-
         const velDiff = Math.abs(prevVel - curVel);
         const distRatio = smoothstep(velDiff / Math.max(prevVel, curVel), 0, 1);
         const minDt = Math.min(curDt, prevDt);
