@@ -217,18 +217,6 @@ Node.js 24, and the four modes include reading the map:
 
 osu! looks slow here because one of its 14 maps is an hour long.
 
-### Coming from the first version
-
-| Before                                         | Now                                                      |
-|------------------------------------------------|----------------------------------------------------------|
-| `BeatmapDecoder.fromText(text)`                | `new Beatmap(text, "full")`                              |
-| `BeatmapDecoder.fromPath(path)`                | `readBeatmapFile(path, "full")` from `parsecore-js/node` |
-| `new OsuModHidden()`, `new OsuModDoubleTime()` | `"HDDT"`                                                 |
-| `WorkingBeatmap`, `OsuDifficultyCalculator`    | `new Difficulty({mods}).calculate(beatmap)`              |
-| `ScoreInfo`, `HitResult`                       | an object like `{n100: 5, misses: 2}`                    |
-| `OsuPerformanceCalculator`                     | `new Performance(difficulty).calculate(score)`           |
-| `BeatmapEncoder`                               | `beatmap.encode()`                                       |
-
 ### What it doesn't do
 
 ParseCore doesn't handle gameplay, skins or anything online. You can pass `WU`, `WD`, `AS`, `RD` and `TP`, but they
